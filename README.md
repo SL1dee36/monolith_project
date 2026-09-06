@@ -1,2 +1,2 @@
 # monolith_project
-monolithCore desc
+monolithCore desc % ыалылаар
