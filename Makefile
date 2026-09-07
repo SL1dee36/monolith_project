@@ -1,87 +1,109 @@
-# Makefile for MonolithOS
+CC = gcc
+LD = ld
 
-CC ?= gcc
-LD ?= ld
-QEMU ?= qemu-system-x86_64
+LIMINE_BRANCH = v8.x-binary
+LIMINE_DIR    = external/limine
+LIMINE_BIN    = $(LIMINE_DIR)/limine
 
-CFLAGS = -Wall -Wextra -std=c11 -ffreestanding \
-         -fno-stack-protector -fno-stack-check -fno-lto -fPIE \
-         -m64 -march=x86-64 -mno-80387 -mno-mmx -mno-sse -mno-sse2 -mno-red-zone \
-         -Ikernel/include
+OBJ_DIR  = build/obj
+BIN_DIR  = build/bin
+ISO_ROOT = build/iso_root
 
-LDFLAGS = -m elf_x86_64 -nostdlib -static -pie \
-          --no-dynamic-linker -z text -z max-page-size=0x1000 \
-          -T linker.ld
+KERNEL_ELF = $(BIN_DIR)/kernel.elf
+IMAGE_ISO  = $(BIN_DIR)/myos.iso
 
-QEMUFLAGS = -m 512M \
-            -serial stdio \
-            -no-reboot \
-            -no-shutdown
+# 
+SRCS = $(wildcard src/*.c)
+OBJS = $(patsubst src/%.c, $(OBJ_DIR)/%.o, $(SRCS))
 
-SRC_C = kernel/src/main.c \
-        kernel/src/serial.c \
-        kernel/src/framebuffer.c
+# Флаги компилятора:
+# -ffreestanding: режим без системного рантайма и libc
+# -fno-stack-protector / -fno-stack-check: отключаем проверки канареек стека
+# -fno-pie / -fno-pic: абсолютная адресация памяти (Higher Half)
+# -mno-red-zone: запрет 128-байтной зоны под RSP (критично для прерываний ядра)
+# -Iinclude -I$(LIMINE_DIR): пути к вашим заголовкам и к limine.h
+CFLAGS = -Wall -Wextra -std=c11 -O2 -g \
+         -ffreestanding -fno-stack-protector -fno-stack-check \
+         -fno-lto -fno-pie -fno-pic -m64 \
+         -march=x86-64 -mno-red-zone -mno-mmx -mno-sse -mno-sse2 \
+         -Iinclude -I$(LIMINE_DIR)
 
-OBJ = $(SRC_C:.c=.o)
-KERNEL_ELF = bin/kernel.elf
-ISO_IMAGE = bin/monolith.iso
+# Флаги компоновщика:
+LDFLAGS = -nostdlib -static -m elf_x86_64 -z max-page-size=0x1000 -T config/linker.ld
 
-.PHONY: all clean run debug iso help limine
+# Флаги для эмулятора QEMU
+QEMUFLAGS = -M q35 -m 2G -serial stdio -no-reboot -no-shutdown
 
-ifeq ($(OS),Windows_NT)
-    MKDIR_BIN = if not exist "bin" mkdir "bin"
-    MKDIR_ISO = if not exist "iso_root\boot" mkdir "iso_root\boot"
-else
-    MKDIR_BIN = mkdir -p bin
-    MKDIR_ISO = mkdir -p iso_root/boot
-endif
 
-all: $(KERNEL_ELF)
 
-$(KERNEL_ELF): $(OBJ)
-	@$(MKDIR_BIN)
-	$(LD) $(LDFLAGS) $(OBJ) -o $@
-	@echo "[OK] Kernel linked: $@"
+.PHONY: all run iso clean distclean
 
-%.o: %.c
+
+# Цель по умолчанию: собрать образ и запустить в QEMU
+all: iso
+
+# 1. Запуск ядра в QEMU
+run: iso
+	qemu-system-x86_64 -cdrom $(IMAGE_ISO) $(QEMUFLAGS)
+
+# 2. Создание загрузочного ISO-образа
+iso: $(IMAGE_ISO)
+
+$(IMAGE_ISO): $(KERNEL_ELF) config/limine.conf $(LIMINE_BIN)
+	@echo "==> Подготовка файлов диска..."
+	@rm -rf $(ISO_ROOT)
+	@mkdir -p $(ISO_ROOT)/boot/limine
+	
+	# Копируем ядро и конфигурационный файл
+	@cp $(KERNEL_ELF) $(ISO_ROOT)/boot/kernel.elf
+	@cp config/limine.conf $(ISO_ROOT)/boot/limine/limine.conf
+	
+	# Копируем системные стадии загрузки Limine
+	@cp $(LIMINE_DIR)/limine-bios.sys \
+	    $(LIMINE_DIR)/limine-bios-cd.bin \
+	    $(LIMINE_DIR)/limine-uefi-cd.bin $(ISO_ROOT)/boot/limine/
+	
+	@echo "==> Упаковка ISO через xorriso..."
+	@xorriso -as mkisofs -b boot/limine/limine-bios-cd.bin \
+	        -no-emul-boot -boot-load-size 4 -boot-info-table \
+	        --efi-boot boot/limine/limine-uefi-cd.bin \
+	        -efi-boot-part --efi-boot-image --protective-msdos-label \
+	        $(ISO_ROOT) -o $(IMAGE_ISO)
+	
+	@echo "==> Разметка загрузочных секторов диска..."
+	@./$(LIMINE_BIN) bios-install $(IMAGE_ISO)
+	@echo "[OK] Образ готов: $(IMAGE_ISO)"
+
+
+# 3. Линковка: объединение объектных файлов ядра в kernel.elf
+$(KERNEL_ELF): $(OBJS) config/linker.ld
+	@mkdir -p $(BIN_DIR)
+	@echo "==> Линковка ядра: $@"
+	$(LD) $(LDFLAGS) $(OBJS) -o $@
+
+# 4. Компиляция C-файлов ядра в объектные .o файлы
+# Символ '| $(LIMINE_BIN)' — order-only prerequisite:
+# Make сначала скачает и подготовит Limine, а только потом вызовет gcc
+$(OBJ_DIR)/%.o: src/%.c | $(LIMINE_BIN)
+	@mkdir -p $(dir $@)
+	@echo "==> Компиляция: $<"
 	$(CC) $(CFLAGS) -c $< -o $@
 
-# Download and compile limine if not present locally
-limine:
-	@if [ ! -d "limine" ]; then \
-		git clone https://github.com/limine-bootloader/limine.git --branch=v8.x-binary --depth=1; \
-		make -C limine; \
+# 5. Загрузка и компиляция инструментов Limine
+$(LIMINE_BIN):
+	@if [ ! -d "$(LIMINE_DIR)" ]; then \
+		echo "==> Клонирование Limine ($(LIMINE_BRANCH))..."; \
+		mkdir -p external; \
+		git clone https://github.com/limine-bootloader/limine.git --branch=$(LIMINE_BRANCH) --depth=1 $(LIMINE_DIR); \
 	fi
+	@echo "==> Сборка утилиты Limine..."
+	$(MAKE) -C $(LIMINE_DIR)
 
-# Package kernel into bootable Limine ISO
-iso: $(KERNEL_ELF) limine
-	@mkdir -p iso_root/boot
-	@cp $(KERNEL_ELF) iso_root/boot/
-	@cp boot/limine.conf iso_root/boot/
-	@cp limine/limine-bios.sys limine/limine-bios-cd.bin limine/limine-uefi-cd.bin iso_root/boot/
-	@xorriso -as mkisofs -b boot/limine-bios-cd.bin \
-		-no-emul-boot -boot-load-size 4 -boot-info-table \
-		--efi-boot boot/limine-uefi-cd.bin \
-		-efi-boot-part --efi-boot-image --protective-msdos-label \
-		iso_root -o $(ISO_IMAGE)
-	@./limine/limine bios-install $(ISO_IMAGE)
-	@echo "[OK] Bootable ISO created: $(ISO_IMAGE)"
 
-# Run in QEMU
-run: iso
-	$(QEMU) -cdrom $(ISO_IMAGE) $(QEMUFLAGS)
-
-# Run with GDB waiting on port 1234
-debug: iso
-	$(QEMU) -cdrom $(ISO_IMAGE) $(QEMUFLAGS) -s -S
-
+# Очистка результатов компиляции ядра
 clean:
-	rm -rf $(OBJ) bin iso_root
+	rm -rf build/
 
-help:
-	@echo "MonolithOS Build System Commands:"
-	@echo "  make         - Compile the kernel ELF binary"
-	@echo "  make iso     - Create bootable hybrid ISO using Limine"
-	@echo "  make run     - Build and boot in QEMU with COM1 serial logging"
-	@echo "  make debug   - Start QEMU and freeze CPU for GDB connection (:1234)"
-	@echo "  make clean   - Remove build artifacts and binaries"
+# Полная очистка с удалением загрузчика
+distclean: clean
+	rm -rf external/limine

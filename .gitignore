@@ -1,24 +1,2 @@
-# Build artifacts
-bin/
 build/
-iso_root/
-*.o
-*.d
-*.elf
-*.bin
-*.iso
-*.img
-
-# Limine binary assets if built locally
-limine/
-limine-bin/
-
-# Editors and IDEs
-.vscode/
-.idea/
-*.swp
-*~
-.DS_Store
-
-# OS generated
-Thumbs.db
+external/limine
