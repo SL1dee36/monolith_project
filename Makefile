@@ -22,7 +22,20 @@ OBJS = $(patsubst src/%.c, $(OBJ_DIR)/%.o, $(SRCS))
 # -fno-pie / -fno-pic: абсолютная адресация памяти (Higher Half)
 # -mno-red-zone: запрет 128-байтной зоны под RSP (критично для прерываний ядра)
 # -Iinclude -I$(LIMINE_DIR): пути к вашим заголовкам и к limine.h
-CFLAGS = -Wall -Wextra -std=c11 -O2 -g \
+
+
+WARNFLAGS = -Wall -Wextra -Wpedantic \
+            -Wshadow \
+            -Wpointer-arith \
+            -Wcast-align \
+            -Wwrite-strings \
+            -Wmissing-prototypes \
+            -Wstrict-prototypes \
+            -Wredundant-decls \
+            -Wnested-externs \
+            -Wundef
+
+CFLAGS = $(WARNFLAGS) -std=c11 -O2 -g \
          -ffreestanding -fno-stack-protector -fno-stack-check \
          -fno-lto -fno-pie -fno-pic -m64 \
          -march=x86-64 -mno-red-zone -mno-mmx -mno-sse -mno-sse2 \
