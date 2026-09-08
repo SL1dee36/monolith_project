@@ -14,6 +14,8 @@ static void hcf(void) {
     }
 }
 
+void kamin(void);
+
 // ТОЧКА ВХОДА ЯДРА
 void kamin(void) {
     // Проверяем, понял ли загрузчик нашу ревизию протокола

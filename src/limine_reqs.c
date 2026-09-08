@@ -2,12 +2,12 @@
 
 // Маркер начала
 __attribute__((used, section(".requests_start_marker")))
-volatile LIMINE_REQUESTS_START_MARKER;
+volatile LIMINE_REQUESTS_START_MARKER
 
 // Запрос ревизии
 __attribute__((used, section(".requests")))
-volatile LIMINE_BASE_REVISION(3);
+volatile LIMINE_BASE_REVISION(3)
 
 // Маркер конца
 __attribute__((used, section(".requests_end_marker")))
-volatile LIMINE_REQUESTS_END_MARKER;
+volatile LIMINE_REQUESTS_END_MARKER
