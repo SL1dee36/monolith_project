@@ -1,5 +1,7 @@
 # Monolith Kernel
 
+[Ссылка на доску](https://www.figma.com/board/ZalyvC9HoUxTvXOTYur1XN/%D0%AF%D0%B4%D1%80%D0%BE?node-id=0-1&t=hGzdlCd0FHKQjYbx-0)
+
 ## Структура репозитория
 
 ```text
@@ -64,7 +66,7 @@ sudo dnf install -y @development-tools git xorriso qemu-system-x86
 #### Шаг 2. Клонирование и переход в проект
 
 ```bash
-git clone [https://github.com/SL1dee36/monolith_project.git](https://github.com/SL1dee36/monolith_project.git)
+git clone https://github.com/SL1dee36/monolith_project.git
 cd monolith_project
 
 ```
@@ -109,7 +111,7 @@ sudo apt install -y build-essential git xorriso qemu-system-x86
 
 3. **Склонируйте репозиторий и запустите проект:**
 ```bash
-git clone [https://github.com/SL1dee36/monolith_project.git](https://github.com/SL1dee36/monolith_project.git)
+git clone https://github.com/SL1dee36/monolith_project.git
 cd monolith_project
 make run
 
