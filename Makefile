@@ -12,9 +12,11 @@ ISO_ROOT = build/iso_root
 KERNEL_ELF = $(BIN_DIR)/kernel.elf
 IMAGE_ISO  = $(BIN_DIR)/myos.iso
 
-# 
-SRCS = $(wildcard src/*.c)
-OBJS = $(patsubst src/%.c, $(OBJ_DIR)/%.o, $(SRCS))
+C_SRCS   = $(wildcard src/*.c src/*/*.c)
+ASM_SRCS = $(wildcard src/*.S src/*/*.S)
+
+OBJS = $(patsubst src/%.c, $(OBJ_DIR)/%.o, $(C_SRCS)) \
+       $(patsubst src/%.S, $(OBJ_DIR)/%.s.o, $(ASM_SRCS))
 
 # Флаги компилятора:
 # -ffreestanding: режим без системного рантайма и libc
@@ -38,7 +40,7 @@ WARNFLAGS = -Wall -Wextra -Wpedantic \
 CFLAGS = $(WARNFLAGS) -std=c11 -O2 -g \
          -ffreestanding -fno-stack-protector -fno-stack-check \
          -fno-lto -fno-pie -fno-pic -m64 \
-         -march=x86-64 -mno-red-zone -mno-mmx -mno-sse -mno-sse2 \
+         -march=x86-64 -mcmodel=kernel -mno-red-zone -mno-mmx -mno-sse -mno-sse2 \
          -Iinclude -I$(LIMINE_DIR)
 
 # Флаги компоновщика:
@@ -100,6 +102,11 @@ $(KERNEL_ELF): $(OBJS) config/linker.ld
 $(OBJ_DIR)/%.o: src/%.c | $(LIMINE_BIN)
 	@mkdir -p $(dir $@)
 	@echo "==> Компиляция: $<"
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(OBJ_DIR)/%.s.o: src/%.S | $(LIMINE_BIN)
+	@mkdir -p $(dir $@)
+	@echo "==> Ассемблирование: $<"
 	$(CC) $(CFLAGS) -c $< -o $@
 
 # 5. Загрузка и компиляция инструментов Limine
