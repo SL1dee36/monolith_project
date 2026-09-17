@@ -28,7 +28,7 @@ void kmain(void) {
     serial_print("[OK] Monolith kernel: ready\n");
     
     // Тест невалидной инструкцией, я честно говоря лучшебы поиграл в майнкрафт нежеле вот это всё
-    __asm__ volatile ("ud2");
+    // __asm__ volatile ("ud2");
 
     hcf();
 }
