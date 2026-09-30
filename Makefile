@@ -13,10 +13,12 @@ KERNEL_ELF = $(BIN_DIR)/kernel.elf
 IMAGE_ISO  = $(BIN_DIR)/myos.iso
 
 C_SRCS   = $(wildcard src/*.c src/*/*.c)
-ASM_SRCS = $(wildcard src/*.S src/*/*.S)
+# Находим файлы ассемблера и .S (заглавные), и .s (строчные)
+ASM_SRCS = $(wildcard src/*.S src/*/*.S src/*.s src/*/*.s)
 
+# Генерируем пути к объектным файлам для Си и для Ассемблера
 OBJS = $(patsubst src/%.c, $(OBJ_DIR)/%.o, $(C_SRCS)) \
-       $(patsubst src/%.S, $(OBJ_DIR)/%.s.o, $(ASM_SRCS))
+       $(patsubst src/%.S, $(OBJ_DIR)/%.s.o, $(patsubst src/%.s, $(OBJ_DIR)/%.s.o, $(ASM_SRCS)))
 
 WARNFLAGS = -Wall -Wextra -Wpedantic \
             -Wshadow \
@@ -42,48 +44,39 @@ QEMUFLAGS = -M q35 -m 2G -serial stdio -no-reboot -no-shutdown
 .PHONY: all kernel iso run_only run run_iso clean distclean
 
 # ==============================================================================
-# ПОЛЬЗОВАТЕЛЬСКИЕ КОМАНДЫ (ИНТЕРФЕЙС)
+# USER COMMANDS (INTERFACE)
 # ==============================================================================
 
-# Цель по умолчанию: Скомпилировать, создать iso и запустить qemu
 all: run
 
-# 1. Только скомпилировать ядро (создает kernel.elf)
 kernel: $(KERNEL_ELF)
 
-# 2. Только создать iso образ на основе скомпилированных файлов
 iso: $(IMAGE_ISO)
 
-# 3. Только запустить qemu с ранее созданным iso (без проверки изменений и пересборки)
 run_only:
 	qemu-system-x86_64 -cdrom $(IMAGE_ISO) $(QEMUFLAGS)
 
-# 4. Скомпилировать, создать iso и запустить qemu (полный цикл)
 run: iso
 	qemu-system-x86_64 -cdrom $(IMAGE_ISO) $(QEMUFLAGS)
 
-# 5. Создать iso и запустить qemu (без принудительной перекомпиляции ядра, если elf уже есть)
 run_iso: $(IMAGE_ISO)
 	qemu-system-x86_64 -cdrom $(IMAGE_ISO) $(QEMUFLAGS)
 
-# 6. Очистить скомпилированные файлы (всю папку build)
 clean:
-	@echo "==> Очистка папки build..."
+	@echo "==> Cleaning build directory..."
 	rm -rf build/
 
-# 7. Очистить все файлы, которые генерирует make (build и скачанный limine)
 distclean: clean
-	@echo "==> Полная очистка внешних зависимостей..."
+	@echo "==> Cleaning external dependencies..."
 	rm -rf external/limine
 
 
 # ==============================================================================
-# ВНУТРЕННИЕ ПРАВИЛА СБОРКИ
+# INTERNAL BUILD RULES
 # ==============================================================================
 
-# Правило создания ISO-образа
 $(IMAGE_ISO): $(KERNEL_ELF) config/limine.conf | $(LIMINE_BIN)
-	@echo "==> Подготовка файлов диска..."
+	@echo "==> Preparing disk files..."
 	@rm -rf $(ISO_ROOT)
 	@mkdir -p $(ISO_ROOT)/boot/limine
 	
@@ -94,43 +87,44 @@ $(IMAGE_ISO): $(KERNEL_ELF) config/limine.conf | $(LIMINE_BIN)
 	    $(LIMINE_DIR)/limine-bios-cd.bin \
 	    $(LIMINE_DIR)/limine-uefi-cd.bin $(ISO_ROOT)/boot/limine/
 	
-	@echo "==> Упаковка ISO через xorriso..."
+	@echo "==> Packing ISO via xorriso..."
 	@xorriso -as mkisofs -b boot/limine/limine-bios-cd.bin \
 	        -no-emul-boot -boot-load-size 4 -boot-info-table \
 	        --efi-boot boot/limine/limine-uefi-cd.bin \
 	        -efi-boot-part --efi-boot-image --protective-msdos-label \
 	        $(ISO_ROOT) -o $(IMAGE_ISO)
 	
-	@echo "==> Разметка загрузочных секторов диска..."
+	@echo "==> Writing boot sectors..."
 	@./$(LIMINE_BIN) bios-install $(IMAGE_ISO)
-	@echo "[OK] Образ готов: $(IMAGE_ISO)"
+	@echo "[OK] Image ready: $(IMAGE_ISO)"
 
-# Правило линков�и ядра
 $(KERNEL_ELF): $(OBJS) config/linker.ld
 	@mkdir -p $(BIN_DIR)
-	@echo "==> Линковка ядра: $@"
+	@echo "==> Linking kernel: $@"
 	$(LD) $(LDFLAGS) $(OBJS) -o $@
 
-# Компиляция C файлов
 $(OBJ_DIR)/%.o: src/%.c | $(LIMINE_BIN)
 	@mkdir -p $(dir $@)
-	@echo "==> Компиляция: $<"
+	@echo "==> Compiling: $<"
 	$(CC) $(CFLAGS) -c $< -o $@
 
-# Ассемблирование S файлов
+# Универсальное правило сборки для .S и .s файлов ассемблера
 $(OBJ_DIR)/%.s.o: src/%.S | $(LIMINE_BIN)
 	@mkdir -p $(dir $@)
-	@echo "==> Ассемблирование: $<"
+	@echo "==> Assembling: $<"
 	$(CC) $(CFLAGS) -c $< -o $@
 
-# Подготовка утилиты Limine
+$(OBJ_DIR)/%.s.o: src/%.s | $(LIMINE_BIN)
+	@mkdir -p $(dir $@)
+	@echo "==> Assembling: $<"
+	$(CC) $(CFLAGS) -c $< -o $@
+
 $(LIMINE_BIN):
 	@if [ ! -d "$(LIMINE_DIR)" ]; then \
-		echo "==> Клонирование Limine ($(LIMINE_BRANCH))..."; \
+		echo "==> Cloning Limine ($(LIMINE_BRANCH))..."; \
 		mkdir -p external; \
 		git clone https://github.com --branch=$(LIMINE_BRANCH) --depth=1 $(LIMINE_DIR); \
 	fi
-	@echo "==> Сборка утилиты Limine..."
+	@echo "==> Building Limine tools..."
 	$(MAKE) -C $(LIMINE_DIR)
-�
 
