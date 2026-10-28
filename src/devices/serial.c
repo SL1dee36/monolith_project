@@ -1,4 +1,4 @@
-#include "serial/serial.h"
+#include "devices/serial.h"
 
 #include "arch/io.h"
 

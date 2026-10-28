@@ -1,5 +1,5 @@
-#ifndef MONOLITH_SERIAL_SERIAL_H
-#define MONOLITH_SERIAL_SERIAL_H
+#ifndef MONOLITH_DEVICES_SERIAL_H
+#define MONOLITH_DEVICES_SERIAL_H
 
 #include <stdint.h>
 
@@ -46,4 +46,4 @@ void serial_write(uint16_t port, const char* buffer, uint32_t len);
 
 void serial_getc(uint16_t port, char* c);
 
-#endif // MONOLITH_SERIAL_SERIAL_H
+#endif // MONOLITH_DEVICES_SERIAL_H
