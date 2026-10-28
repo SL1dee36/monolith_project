@@ -1,0 +1,45 @@
+#ifndef MONOLITH_SERIAL_SERIAL_H
+#define MONOLITH_SERIAL_SERIAL_H
+
+#include <stdint.h>
+
+#define COM1 0x3F8
+#define COM2 0x2F8
+#define COM3 0x3E8
+#define COM4 0x2E8
+
+typedef enum {
+    SERIAL_DATA_5B = 0x00,
+    SERIAL_DATA_6B = 0x01,
+    SERIAL_DATA_7B = 0x02,
+    SERIAL_DATA_8B = 0x03
+} serial_data_t;
+
+typedef enum {
+    SERIAL_STOP_1B,
+    SERIAL_STOP_1_5B,
+    SERIAL_STOP_2B
+} serial_stop_t;
+
+typedef enum {
+    SERIAL_PARITY_NONE  = 0x00,
+    SERIAL_PARITY_ODD   = 0x08,
+    SERIAL_PARITY_EVEN  = 0x18,
+    SERIAL_PARITY_MARK  = 0x28,
+    SERIAL_PARITY_SPACE = 0x38
+} serial_parity_t;
+
+typedef struct {
+    uint32_t baud_rate;
+    serial_data_t data_bits;
+    serial_stop_t stop_bits;
+    serial_parity_t parity;
+} serial_config_t;
+
+void serial_open(uint16_t base_port, serial_config_t config);
+
+void serial_putc(uint16_t port, char c);
+
+void serial_getc(uint16_t port, char* c);
+
+#endif // MONOLITH_SERIAL_SERIAL_H
