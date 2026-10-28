@@ -43,6 +43,30 @@ void serial_putc(uint16_t port, char c)
     outb((uint8_t)c, port + 0);
 }
 
+void serial_puts(uint16_t port, const char* str)
+{
+    if(str == 0) return;
+    while (*str != '\0') 
+    {
+        if (*str == '\n') 
+            serial_putc(port, '\r');
+
+        serial_putc(port, *str++);
+    }
+}
+
+void serial_write(uint16_t port, const char* buffer, uint32_t len)
+{
+    if (buffer == 0) return;
+    for (uint32_t i = 0; i < len; ++i) 
+    {
+        if (buffer[i] == '\n') 
+            serial_putc(port, '\r');
+        
+        serial_putc(port, buffer[i]);
+    }
+}
+
 void serial_getc(uint16_t port, char* c) 
 {
     if (c == 0) return;

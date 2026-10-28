@@ -40,6 +40,10 @@ void serial_init(uint16_t base_port, serial_config_t config);
 
 void serial_putc(uint16_t port, char c);
 
+void serial_puts(uint16_t port, const char* str);
+
+void serial_write(uint16_t port, const char* buffer, uint32_t len);
+
 void serial_getc(uint16_t port, char* c);
 
 #endif // MONOLITH_SERIAL_SERIAL_H
