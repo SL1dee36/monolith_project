@@ -123,7 +123,7 @@ $(LIMINE_BIN):
 	@if [ ! -d "$(LIMINE_DIR)" ]; then \
 		echo "==> Cloning Limine ($(LIMINE_BRANCH))..."; \
 		mkdir -p external; \
-		git clone https://github.com --branch=$(LIMINE_BRANCH) --depth=1 $(LIMINE_DIR); \
+		git clone https://github.com/limine-bootloader/limine.git --branch=$(LIMINE_BRANCH) --depth=1 $(LIMINE_DIR); \
 	fi
 	@echo "==> Building Limine tools..."
 	$(MAKE) -C $(LIMINE_DIR)
