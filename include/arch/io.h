@@ -1,6 +1,8 @@
 #ifndef MONOLITH_ARCH_IO_H
 #define MONOLITH_ARCH_IO_H
 
+#include <stdint.h>
+
 static inline void outb(uint8_t val, uint16_t port)
 {
     __asm__ volatile ("outb %0, %1" : : "a"(val), "Nd"(port));
