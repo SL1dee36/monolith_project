@@ -33,3 +33,12 @@ void serial_open(uint16_t base_port, serial_config_t config)
 
     outb(0xC7, base_port + 2);  // вкл FIFO на 14 байт
 }
+
+void serial_putc(uint16_t port, char c)
+{
+    uint32_t timeout = 2000000;
+    while (((inb(port + 5) & 0x20) == 0) && --timeout) {} // ожидание появления свободного места в FIFO
+    if (timeout == 0) { return; }
+
+    outb((uint8_t)c, port + 0);
+}
