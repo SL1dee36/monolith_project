@@ -42,3 +42,9 @@ void serial_putc(uint16_t port, char c)
 
     outb((uint8_t)c, port + 0);
 }
+
+void serial_getc(uint16_t port, char* c) 
+{
+    if (c == 0) return;
+    *c = (char)inb(port + 0);
+}
