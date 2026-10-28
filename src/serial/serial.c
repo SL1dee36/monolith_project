@@ -2,7 +2,7 @@
 
 #include "arch/io.h"
 
-void serial_open(uint16_t base_port, serial_config_t config)
+void serial_init(uint16_t base_port, serial_config_t config)
 {
     outb(0x00, base_port + 1);  // запретили прерывания
 

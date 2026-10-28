@@ -36,7 +36,7 @@ typedef struct {
     serial_parity_t parity;
 } serial_config_t;
 
-void serial_open(uint16_t base_port, serial_config_t config);
+void serial_init(uint16_t base_port, serial_config_t config);
 
 void serial_putc(uint16_t port, char c);
 
