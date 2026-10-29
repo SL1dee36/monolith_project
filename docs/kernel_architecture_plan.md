@@ -86,13 +86,13 @@ monolith_project/
 ## 3. Поэтапный план реализации
 
 ### Этап 1: Фундамент рефакторинга, базовый runtime и Serial kprintf
-- [ ] Очистить `src/idt/idt.c` от постороннего кода (удалить встроенный serial, panic, port I/O).
-- [ ] Реализовать `include/arch/x86_64/io.h` (asm `inb`, `outb`, `inw`, `outw`, `inl`, `outl`, `io_wait`).
-- [ ] Реализовать `include/lib/string.h` и `src/lib/string.c` (`memset`, `memcpy`, `memmove`, `memcmp`, `strlen`, `strcpy`, `strcmp`).
-- [ ] Реализовать `include/drivers/serial.h` и `src/drivers/serial.c` (чистый драйвер UART 16550 для COM1).
-- [ ] Реализовать `include/lib/kprintf.h` и `src/lib/kprintf.c` с поддержкой спецификаторов `%s`, `%c`, `%d`, `%u`, `%x`, `%p`.
-- [ ] Реализовать `include/kernel/panic.h` и `src/kernel/panic.c` с красивым форматированным дампом фрейма прерывания.
-- [ ] Проверить сборку ядра (`make clean && make`) и вывод в консоль QEMU.
+- [x] Очистить `src/idt/idt.c` от постороннего кода (удалить встроенный serial, panic, port I/O).
+- [x] Реализовать `include/arch/x86_64/io.h` (asm `inb`, `outb`, `inw`, `outw`, `inl`, `outl`, `io_wait`).
+- [x] Реализовать `include/lib/string.h` и `src/lib/string.c` (`memset`, `memcpy`, `memmove`, `memcmp`, `strlen`, `strcpy`, `strcmp`).
+- [x] Реализовать `include/drivers/serial.h` и `src/drivers/serial.c` (чистый драйвер UART 16550 для COM1).
+- [x] Реализовать `include/lib/kprintf.h` и `src/lib/kprintf.c` с поддержкой спецификаторов `%s`, `%c`, `%d`, `%u`, `%x`, `%p`.
+- [x] Реализовать `include/kernel/panic.h` и `src/kernel/panic.c` с красивым форматированным дампом фрейма прерывания.
+- [x] Проверить сборку ядра (`make clean && make`) и вывод в консоль QEMU.
 
 ### Этап 2: Низкоуровневая безопасность CPU (GDT, TSS, PIC, IDT)
 - [ ] Создать структуру и дескрипторы GDT: Kernel Code 0x08, Kernel Data 0x10, User Code 0x18, User Data 0x20, дескриптор TSS.
