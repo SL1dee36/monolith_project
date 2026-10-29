@@ -20,6 +20,13 @@ volatile struct limine_hhdm_request limine_hhdm_request = {
     .response = NULL
 };
 
+__attribute__((used, section(".requests")))
+volatile struct limine_framebuffer_request limine_framebuffer_request = {
+    .id = LIMINE_FRAMEBUFFER_REQUEST,
+    .revision = 0,
+    .response = NULL
+};
+
 __attribute__((used, section(".requests_end_marker")))
 volatile LIMINE_REQUESTS_END_MARKER
 
@@ -32,4 +39,14 @@ uint64_t limine_get_hhdm_offset(void) {
 
 const struct limine_memmap_response *limine_get_memmap(void) {
     return limine_memmap_request.response;
+}
+
+const struct limine_framebuffer *limine_get_primary_framebuffer(void) {
+    if (limine_framebuffer_request.response == NULL) {
+        return NULL;
+    }
+    if (limine_framebuffer_request.response->framebuffer_count == 0) {
+        return NULL;
+    }
+    return limine_framebuffer_request.response->framebuffers[0];
 }

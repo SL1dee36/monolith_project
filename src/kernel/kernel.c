@@ -10,6 +10,8 @@
 #include "arch/x86_64/idt.h"
 #include "drivers/serial.h"
 #include "drivers/pit.h"
+#include "drivers/framebuffer.h"
+#include "drivers/console.h"
 #include "lib/kprintf.h"
 #include "mm/pmm.h"
 #include "mm/vmm.h"
@@ -39,6 +41,16 @@ static void thread_beta_worker(void *argument) {
     kprintf("[THREAD-BETA] Execution finished\n");
 }
 
+static void video_subsystem_initialize(void) {
+    if (framebuffer_initialize()) {
+        console_initialize();
+        struct screen_dimensions dimensions = framebuffer_get_dimensions();
+        kprintf("[OK] Framebuffer: %ux%u Direct VRAM initialized\n",
+                dimensions.width, dimensions.height);
+        kprintf("[OK] Console: Monolith Dark theme activated\n");
+    }
+}
+
 void kmain(void) {
     if (LIMINE_BASE_REVISION_SUPPORTED == false) {
         cpu_hang();
@@ -59,6 +71,9 @@ void kmain(void) {
     /* Безопасное включение прерываний CPU */
     cpu_enable_interrupts();
     kprintf("[OK] CPU Interrupts: enabled (IF=1)\n");
+
+    /* Инициализация видеоподсистемы и экранной консоли */
+    video_subsystem_initialize();
 
     /* Подсистема памяти: PMM -> VMM -> SLAB Heap */
     pmm_initialize();

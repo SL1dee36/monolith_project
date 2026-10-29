@@ -1,15 +1,22 @@
 #include "lib/kprintf.h"
 #include "drivers/serial.h"
+#include "drivers/console.h"
 
 void console_put_char(char character_to_output) {
     serial_write_byte(SERIAL_COM1_BASE_PORT, (uint8_t)character_to_output);
+    if (console_is_initialized()) {
+        console_write_char(character_to_output);
+    }
 }
 
 void console_put_string(const char *null_terminated_string) {
     if (null_terminated_string == NULL) {
         return;
     }
-    serial_write_string(SERIAL_COM1_BASE_PORT, null_terminated_string);
+    while (*null_terminated_string != '\0') {
+        console_put_char(*null_terminated_string);
+        null_terminated_string++;
+    }
 }
 
 void console_print_hexadecimal(uint64_t hexadecimal_value) {
