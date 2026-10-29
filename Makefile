@@ -51,7 +51,11 @@ run:
 	    echo ">>> build/bin/myos.iso не найден."; \
 	    exit 1; \
 	fi
-	qemu-system-x86_64 -cdrom $(IMAGE_ISO) $(QEMUFLAGS)
+	@if [ -z "$$DISPLAY" ] && [ -f "/mnt/c/Program Files/qemu/qemu-system-x86_64.exe" ]; then \
+	    "/mnt/c/Program Files/qemu/qemu-system-x86_64.exe" -cdrom $(IMAGE_ISO) $(QEMUFLAGS); \
+	else \
+	    qemu-system-x86_64 -cdrom $(IMAGE_ISO) $(QEMUFLAGS); \
+	fi
 
 else
 # Контейнер
