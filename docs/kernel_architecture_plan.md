@@ -104,16 +104,16 @@ monolith_project/
 - [x] Протестировать генерацию контролируемого исключения и корректный panic dump.
 
 ### Этап 3: Подсистема памяти (PMM + VMM + SLAB Heap)
-- [ ] Запросить у Limine `LIMINE_MEMMAP_REQUEST` и `LIMINE_HHDM_REQUEST`.
-- [ ] **PMM**:
+- [x] Запросить у Limine `LIMINE_MEMMAP_REQUEST` и `LIMINE_HHDM_REQUEST`.
+- [x] **PMM**:
   - Распарсить сегменты памяти Limine, определить верхнюю границу RAM.
   - Разместить битовую карту в свободной памяти.
   - Реализовать `pmm_alloc_page()`, `pmm_free_page()`, `pmm_alloc_pages(n)`.
-- [ ] **VMM**:
+- [x] **VMM**:
   - Реализовать работу с таблицами страниц x86_64 (PML4, PDPT, PD, PT).
   - Сформировать чистый `kernel_pml4`, перенести маппинг ядра и HHDM-окно, переключить `CR3`.
   - Реализовать `vmm_map_page()`, `vmm_unmap_page()`.
-- [ ] **Heap**:
+- [x] **Heap**:
   - Создать SLAB/Bucket аллокатор для размеров 16, 32, 64, 128, 256, 512, 1024, 2048 байт.
   - Реализовать `kmalloc()`, `kfree()`, `kzalloc()`.
   - Провести стресс-тест выделения и освобождения памяти.
