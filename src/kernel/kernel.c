@@ -12,6 +12,7 @@
 #include "drivers/pit.h"
 #include "drivers/framebuffer.h"
 #include "drivers/console.h"
+#include "drivers/keyboard.h"
 #include "lib/kprintf.h"
 #include "mm/pmm.h"
 #include "mm/vmm.h"
@@ -80,8 +81,9 @@ void kmain(void) {
     vmm_initialize();
     heap_initialize();
 
-    /* Таймер PIT 8254 (1000 Гц) */
+    /* Таймер PIT 8254 (1000 Гц) и клавиатура PS/2 (IRQ1) */
     pit_initialize(PIT_TARGET_FREQUENCY_HZ);
+    keyboard_initialize();
 
     /* Планировщик потоков ядра */
     sched_initialize();
