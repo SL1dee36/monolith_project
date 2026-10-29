@@ -57,8 +57,8 @@ else
 # Контейнер
 
 
-C_SRCS   = $(wildcard src/*.c src/*/*.c)
-ASM_SRCS = $(wildcard src/*.S src/*/*.S)
+C_SRCS   = $(wildcard src/*.c src/*/*.c src/*/*/*.c)
+ASM_SRCS = $(wildcard src/*.S src/*/*.S src/*/*/*.S)
 
 OBJS = $(patsubst src/%.c, $(OBJ_DIR)/%.o, $(C_SRCS)) \
        $(patsubst src/%.S, $(OBJ_DIR)/%.s.o, $(ASM_SRCS))

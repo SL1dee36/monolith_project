@@ -23,6 +23,7 @@ static inline bool cpu_are_interrupts_enabled(void) {
     return (processor_flags & (1ULL << 9)) != 0;
 }
 
+static inline void cpu_hang(void) __attribute__((noreturn));
 static inline void cpu_hang(void) {
     cpu_disable_interrupts();
     for (;;) {

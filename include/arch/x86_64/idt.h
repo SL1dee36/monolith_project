@@ -1,11 +1,11 @@
-#ifndef MONOLITH_IDT_IDT_H
-#define MONOLITH_IDT_IDT_H
+#ifndef MONOLITH_ARCH_X86_64_IDT_H
+#define MONOLITH_ARCH_X86_64_IDT_H
 
 #include <stdint.h>
 #include <stddef.h>
 #include <stdbool.h>
 
-#define IDT_ENTRIES 256
+#define IDT_MAX_DESCRIPTORS 256
 
 #define IDT_GATE_INTERRUPT 0x8E
 #define IDT_GATE_TRAP      0x8F
@@ -26,7 +26,7 @@ typedef struct {
     uint64_t base;
 } __attribute__((packed)) idtr_t;
 
-typedef struct {
+typedef struct interrupt_frame {
     uint64_t rax;
     uint64_t rbx;
     uint64_t rcx;
@@ -43,7 +43,7 @@ typedef struct {
     uint64_t r14;
     uint64_t r15;
 
-    uint64_t vector;
+    uint64_t vector_number;
     uint64_t error_code;
 
     uint64_t rip;
@@ -53,29 +53,20 @@ typedef struct {
     uint64_t ss;
 } __attribute__((packed)) interrupt_frame_t;
 
-typedef void (*isr_handler_t)(interrupt_frame_t *frame);
+typedef struct {
+    uint8_t vector_number;
+    uint8_t type_attributes;
+    uint8_t ist_index;
+    void *handler_address;
+} idt_gate_config_t;
 
-void idt_init(void);
-void idt_set_descriptor(uint8_t vector, void *isr, uint8_t flags);
-void idt_set_descriptor_ist(uint8_t vector, void *isr, uint8_t flags, uint8_t ist);
-void idt_register_handler(uint8_t vector, isr_handler_t handler);
+typedef void (*interrupt_handler_t)(const interrupt_frame_t *frame);
+
+void idt_initialize(void);
+void idt_set_gate(const idt_gate_config_t *configuration);
+void idt_set_default_gate(uint8_t vector_number, void *handler_address);
+void idt_register_handler(uint8_t vector_number, interrupt_handler_t handler);
 void idt_load(const idtr_t *idtr);
 void isr_handler(interrupt_frame_t *frame);
-void kernel_panic(const char *message, const interrupt_frame_t *frame) __attribute__((noreturn));
-void serial_print(const char *str);
 
-static inline void interrupts_enable(void) {
-    __asm__ volatile ("sti");
-}
-
-static inline void interrupts_disable(void) {
-    __asm__ volatile ("cli");
-}
-
-static inline bool interrupts_are_enabled(void) {
-    uint64_t rflags;
-    __asm__ volatile ("pushfq; pop %0" : "=r"(rflags));
-    return (rflags & (1ULL << 9)) != 0;
-}
-
-#endif /* MONOLITH_IDT_IDT_H */
+#endif /* MONOLITH_ARCH_X86_64_IDT_H */
