@@ -1,0 +1,10 @@
+#!/bin/sh
+COMMIT_MSG_FILE=$1
+COMMIT_MSG=$(cat "$COMMIT_MSG_FILE")
+VALID_PATTERN="^(Feat|Fix|Refactor|Docs|Style|Test|Chore)(\([a-zA-Z0-9_-]+\))?: .+"
+if ! echo "$COMMIT_MSG" | grep -Eq "$VALID_PATTERN"; then
+    echo "ОШИБКА: Неправильный формат сообщения коммита!"
+    echo "Пример: 'Fix(mem): correct page boundary' или 'Feat: add git hooks'"
+    exit 1
+fi
+exit 0

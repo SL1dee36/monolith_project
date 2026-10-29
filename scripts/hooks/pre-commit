@@ -1,0 +1,10 @@
+#!/bin/sh
+
+BRANCH_NAME=$(git symbolic-ref --short HEAD)
+VALID_PATTERN="^(feat|fix)/[a-zA-Z0-9_-]+$"
+if ! echo "$BRANCH_NAME" | grep -Eq "$VALID_PATTERN"; then
+    echo "ОШИБКА: Неправильное имя ветки '$BRANCH_NAME'!"
+    echo "Ветка должна начинаться с feat/ или fix/."
+    exit 1
+fi
+exit 0
