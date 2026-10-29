@@ -95,8 +95,27 @@ void idt_initialize(void) {
         isr_handlers_table[index] = NULL;
         idt_set_default_gate((uint8_t)index, isr_stub_table[index]);
     }
+
+    /* Double Fault (#DF, Vector 8) переключается на аварийный стек IST1 */
+    idt_gate_config_t double_fault_gate = {
+        .vector_number = 8,
+        .type_attributes = IDT_GATE_INTERRUPT,
+        .ist_index = 1,
+        .handler_address = isr_stub_table[8]
+    };
+    idt_set_gate(&double_fault_gate);
+
+    /* Page Fault (#PF, Vector 14) переключается на аварийный стек IST2 */
+    idt_gate_config_t page_fault_gate = {
+        .vector_number = 14,
+        .type_attributes = IDT_GATE_INTERRUPT,
+        .ist_index = 2,
+        .handler_address = isr_stub_table[14]
+    };
+    idt_set_gate(&page_fault_gate);
+
     idtr_register.limit = (uint16_t)(sizeof(idt_table) - 1);
     idtr_register.base = (uint64_t)&idt_table[0];
     idt_load(&idtr_register);
-    kprintf("[OK] IDT: 256 descriptors initialized\n");
+    kprintf("[OK] IDT: 256 descriptors initialized (IST1 for #DF, IST2 for #PF)\n");
 }
