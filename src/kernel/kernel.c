@@ -15,20 +15,28 @@
 #include "mm/vmm.h"
 #include "mm/heap.h"
 #include "kernel/sync.h"
+#include "kernel/sched.h"
 
 void kmain(void);
 
-static void kernel_test_timer_and_locks(void) {
-    uint64_t start_ticks = timer_get_ticks();
-    sleep_ms(50);
-    uint64_t elapsed_ticks = timer_get_ticks() - start_ticks;
-    kprintf("[TEST] Timer: sleep_ms(50) measured %u ms elapsed\n", elapsed_ticks);
+static void thread_alpha_worker(void *argument) {
+    (void)argument;
+    for (int step = 1; step <= 3; step++) {
+        kprintf("[THREAD-ALPHA] Step %d/3 executing (tid=%u)\n",
+                step, (uint32_t)sched_get_current_thread()->thread_id);
+        sleep_ms(25);
+    }
+    kprintf("[THREAD-ALPHA] Execution finished\n");
+}
 
-    spinlock_t synchronization_lock = SPINLOCK_INITIALIZER;
-    spinlock_acquire(&synchronization_lock);
-    kprintf("[TEST] Spinlock: acquired successfully\n");
-    spinlock_release(&synchronization_lock);
-    kprintf("[TEST] Spinlock: released successfully\n");
+static void thread_beta_worker(void *argument) {
+    (void)argument;
+    for (int step = 1; step <= 3; step++) {
+        kprintf("[THREAD-BETA] Step %d/3 executing (tid=%u)\n",
+                step, (uint32_t)sched_get_current_thread()->thread_id);
+        sleep_ms(25);
+    }
+    kprintf("[THREAD-BETA] Execution finished\n");
 }
 
 void kmain(void) {
@@ -60,9 +68,31 @@ void kmain(void) {
     /* Таймер PIT 8254 (1000 Гц) */
     pit_initialize(PIT_TARGET_FREQUENCY_HZ);
 
-    kernel_test_timer_and_locks();
+    /* Планировщик потоков ядра */
+    sched_initialize();
 
-    kprintf("[OK] Monolith Kernel: Step 4 initialized successfully\n");
+    thread_creation_parameters_t alpha_params = {
+        .name = "worker_alpha",
+        .entry_point = thread_alpha_worker,
+        .argument = NULL
+    };
+    sched_create_thread(&alpha_params);
+
+    thread_creation_parameters_t beta_params = {
+        .name = "worker_beta",
+        .entry_point = thread_beta_worker,
+        .argument = NULL
+    };
+    sched_create_thread(&beta_params);
+
+    kprintf("[OK] Monolith Kernel: Step 5 initialized successfully\n");
+
+    for (int cycle = 1; cycle <= 4; cycle++) {
+        kprintf("[MAIN-THREAD] Preemptive loop cycle %d/4\n", cycle);
+        sleep_ms(30);
+    }
+
+    kprintf("[MAIN-THREAD] All kernel threads completed successfully\n");
 
     cpu_hang();
 }

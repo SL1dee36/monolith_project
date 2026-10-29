@@ -11,10 +11,13 @@
 
 static volatile uint64_t system_ticks_counter = 0;
 
+#include "kernel/sched.h"
+
 static void pit_interrupt_handler(const interrupt_frame_t *frame) {
     (void)frame;
     system_ticks_counter++;
     pic_send_end_of_interrupt(0);
+    sched_timer_tick();
 }
 
 void pit_initialize(uint32_t frequency_hz) {
@@ -37,7 +40,6 @@ uint64_t timer_get_ticks(void) {
 void sleep_ms(uint64_t milliseconds_to_wait) {
     uint64_t target_tick = system_ticks_counter + milliseconds_to_wait;
     while (system_ticks_counter < target_tick) {
-        /* Процессор переходит в режим ожидания прерывания, экономя такты */
-        __asm__ volatile ("hlt");
+        sched_yield();
     }
 }
