@@ -9,5 +9,6 @@ void sched_yield(void);
 void sched_timer_tick(void);
 void sched_thread_exit(void) __attribute__((noreturn));
 thread_t *sched_get_current_thread(void);
+void sched_print_threads(void);
 
 #endif /* MONOLITH_KERNEL_SCHED_H */

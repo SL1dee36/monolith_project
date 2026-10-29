@@ -138,3 +138,26 @@ void sched_thread_exit(void) {
 thread_t *sched_get_current_thread(void) {
     return current_thread;
 }
+
+static void print_thread_entry(const thread_t *thread) {
+    const char *state_name = "READY";
+    if (thread->state == THREAD_STATE_RUNNING) state_name = "RUNNING";
+    else if (thread->state == THREAD_STATE_SLEEPING) state_name = "SLEEP";
+    else if (thread->state == THREAD_STATE_TERMINATED) state_name = "DEAD";
+
+    kprintf(" TID: %u | Status: %s | Name: '%s'\n",
+            (uint32_t)thread->thread_id, state_name, thread->name);
+}
+
+void sched_print_threads(void) {
+    if (thread_queue_head == NULL) {
+        kprintf("No active threads in system\n");
+        return;
+    }
+    kprintf("=== Active Kernel Threads ===\n");
+    thread_t *iterator = thread_queue_head;
+    do {
+        print_thread_entry(iterator);
+        iterator = iterator->next_thread;
+    } while (iterator != thread_queue_head);
+}

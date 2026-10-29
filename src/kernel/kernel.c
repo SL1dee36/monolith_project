@@ -19,6 +19,7 @@
 #include "mm/heap.h"
 #include "kernel/sync.h"
 #include "kernel/sched.h"
+#include "kernel/shell.h"
 
 void kmain(void);
 
@@ -50,6 +51,22 @@ static void video_subsystem_initialize(void) {
                 dimensions.width, dimensions.height);
         kprintf("[OK] Console: Monolith Dark theme activated\n");
     }
+}
+
+static void spawn_demo_threads(void) {
+    thread_creation_parameters_t alpha_params = {
+        .name = "worker_alpha",
+        .entry_point = thread_alpha_worker,
+        .argument = NULL
+    };
+    sched_create_thread(&alpha_params);
+
+    thread_creation_parameters_t beta_params = {
+        .name = "worker_beta",
+        .entry_point = thread_beta_worker,
+        .argument = NULL
+    };
+    sched_create_thread(&beta_params);
 }
 
 void kmain(void) {
@@ -85,31 +102,17 @@ void kmain(void) {
     pit_initialize(PIT_TARGET_FREQUENCY_HZ);
     keyboard_initialize();
 
-    /* Планировщик потоков ядра */
+    /* Планировщик вытесняющих потоков ядра */
     sched_initialize();
+    spawn_demo_threads();
 
-    thread_creation_parameters_t alpha_params = {
-        .name = "worker_alpha",
-        .entry_point = thread_alpha_worker,
-        .argument = NULL
-    };
-    sched_create_thread(&alpha_params);
+    /* Запуск интерактивной командной оболочки ядра (ksh) */
+    shell_initialize();
 
-    thread_creation_parameters_t beta_params = {
-        .name = "worker_beta",
-        .entry_point = thread_beta_worker,
-        .argument = NULL
-    };
-    sched_create_thread(&beta_params);
+    kprintf("[OK] Monolith Kernel: Step 8 Interactive OS ready\n");
 
-    kprintf("[OK] Monolith Kernel: Step 5 initialized successfully\n");
-
-    for (int cycle = 1; cycle <= 4; cycle++) {
-        kprintf("[MAIN-THREAD] Preemptive loop cycle %d/4\n", cycle);
-        sleep_ms(30);
+    /* Главный поток переходит в режим ожидания (idle loop) */
+    while (true) {
+        sched_yield();
     }
-
-    kprintf("[MAIN-THREAD] All kernel threads completed successfully\n");
-
-    cpu_hang();
 }

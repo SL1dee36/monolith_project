@@ -169,10 +169,10 @@ src/kernel/shell.c             # Поток оболочки, парсер ар�
 - [x] Реализовать функции `keyboard_has_char()`, `keyboard_getchar()`, `console_readline()`.
 
 ### Этап 8: Интерактивный командный шелл ядра (Kernel Shell — `ksh`)
-- [ ] Реализовать `include/kernel/shell.h` и `src/kernel/shell.c`.
-- [ ] Создать и запустить поток оболочки через планировщик `sched_create_thread`.
-- [ ] Реализовать вывод приглашения `monolith> `, эхо-печать и редактирование строки через `Backspace`.
-- [ ] Реализовать парсер аргументов командной строки (`argc`, `argv`).
-- [ ] Реализовать встроенные команды: `help`, `clear`, `echo`, `meminfo`, `threads`, `sleep`, `reboot`, `panic`.
-- [ ] Протестировать работу интерактивного шелла в QEMU.
+- [x] Реализовать `include/kernel/shell.h` и `src/kernel/shell.c`.
+- [x] Создать и запустить поток оболочки через планировщик `sched_create_thread`.
+- [x] Реализовать вывод приглашения `monolith> `, эхо-печать и редактирование строки через `Backspace`.
+- [x] Реализовать парсер аргументов командной строки (`argc`, `argv`).
+- [x] Реализовать встроенные команды: `help`, `clear`, `echo`, `meminfo`, `threads`, `sleep`, `reboot`, `panic`.
+- [x] Протестировать работу интерактивного шелла в QEMU.
 
