@@ -9,23 +9,26 @@
 #include "arch/x86_64/pic.h"
 #include "arch/x86_64/idt.h"
 #include "drivers/serial.h"
+#include "drivers/pit.h"
 #include "lib/kprintf.h"
 #include "mm/pmm.h"
 #include "mm/vmm.h"
 #include "mm/heap.h"
+#include "kernel/sync.h"
 
 void kmain(void);
 
-static void kernel_test_memory_subsystem(void) {
-    void *small_chunk = kmalloc(64);
-    void *large_chunk = kmalloc(8192);
+static void kernel_test_timer_and_locks(void) {
+    uint64_t start_ticks = timer_get_ticks();
+    sleep_ms(50);
+    uint64_t elapsed_ticks = timer_get_ticks() - start_ticks;
+    kprintf("[TEST] Timer: sleep_ms(50) measured %u ms elapsed\n", elapsed_ticks);
 
-    kprintf("[TEST] Heap: Allocated 64B at %p, 8KB at %p\n", small_chunk, large_chunk);
-
-    kfree(small_chunk);
-    kfree(large_chunk);
-
-    kprintf("[TEST] Heap: Freed allocations successfully\n");
+    spinlock_t synchronization_lock = SPINLOCK_INITIALIZER;
+    spinlock_acquire(&synchronization_lock);
+    kprintf("[TEST] Spinlock: acquired successfully\n");
+    spinlock_release(&synchronization_lock);
+    kprintf("[TEST] Spinlock: released successfully\n");
 }
 
 void kmain(void) {
@@ -54,9 +57,12 @@ void kmain(void) {
     vmm_initialize();
     heap_initialize();
 
-    kernel_test_memory_subsystem();
+    /* Таймер PIT 8254 (1000 Гц) */
+    pit_initialize(PIT_TARGET_FREQUENCY_HZ);
 
-    kprintf("[OK] Monolith Kernel: Step 3 initialized successfully\n");
+    kernel_test_timer_and_locks();
+
+    kprintf("[OK] Monolith Kernel: Step 4 initialized successfully\n");
 
     cpu_hang();
 }
