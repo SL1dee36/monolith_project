@@ -1,4 +1,5 @@
 #include "idt/idt.h"
+#include "gdt/gdt.h"
 
 static idt_entry_t idt[IDT_ENTRIES] __attribute__((aligned(0x10)));
 static idtr_t idtr;
@@ -40,12 +41,6 @@ static const char *const exception_names[32] = {
     [30] = "Security Exception (#SX)",
     [31] = "Reserved"
 };
-
-static inline uint16_t get_cs(void) {
-    uint16_t cs_val;
-    __asm__ volatile ("mov %%cs, %0" : "=r"(cs_val));
-    return cs_val;
-}
 
 static inline uint64_t read_cr2(void) {
     uint64_t cr2_val;
@@ -201,7 +196,8 @@ void idt_set_descriptor_ist(uint8_t vector, void *isr, uint8_t flags, uint8_t is
     uint64_t isr_addr = (uint64_t)isr;
 
     idt[vector].isr_low         = (uint16_t)(isr_addr & 0xFFFF);
-    idt[vector].kernel_cs       = get_cs();
+    /* Селектор из нашей GDT, а не текущий CS: не зависим от порядка init. */
+    idt[vector].kernel_cs       = GDT_KERNEL_CODE;
     idt[vector].ist             = (uint8_t)(ist & 0x07);
     idt[vector].type_attributes = flags;
     idt[vector].isr_mid         = (uint16_t)((isr_addr >> 16) & 0xFFFF);

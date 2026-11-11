@@ -4,6 +4,7 @@
 #include <limine.h>
 
 #include "limine_reqs.h"
+#include "gdt/gdt.h"
 #include "idt/idt.h"
 
 // Функция полной остановки процессора (Halt and Catch Fire)
@@ -24,6 +25,9 @@ void kmain(void) {
         hcf();
     }
 
+    // Сначала своя GDT: IDT ссылается на её селектор кода (0x08),
+    // и исключение до перехода на нашу таблицу попало бы в чужой сегмент.
+    gdt_init();
     idt_init();
     serial_print("[OK] Monolith kernel: ready\n");
     
