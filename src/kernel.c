@@ -3,6 +3,8 @@
 #include <stdbool.h>
 #include <limine.h>
 
+#include "mm/memmap.h
+
 #include "limine_reqs.h"
 #include "idt/idt.h"
 
@@ -26,7 +28,8 @@ void kmain(void) {
 
     idt_init();
     serial_print("[OK] Monolith kernel: ready\n");
-    
+     memmap_init();
+
     // Тест невалидной инструкцией, я честно говоря лучшебы поиграл в майнкрафт нежеле вот это всё
     // __asm__ volatile ("ud2");
 
