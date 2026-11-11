@@ -1,0 +1,41 @@
+name: Kernel Build & Verification
+
+on:
+  push:
+    branches: [ main, dev ]
+  pull_request:
+    branches: [ main, dev ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v3
+
+    - name: Build toolchain image
+      uses: docker/build-push-action@v6
+      with:
+        context: .
+        load: true
+        tags: x86_64-elf-toolchain:latest
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+
+    - name: Clean build (as required by the dev rules)
+      run: |
+        make clean
+        make
+
+    - name: Verify build artifacts
+      run: |
+        test -f build/bin/myos.iso
+        ls -lh build/bin/myos.iso
+        ELF=$(find build -name '*.elf' | head -n 1)
+        test -n "$ELF"
+        file "$ELF"
+        readelf -h "$ELF"
