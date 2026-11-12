@@ -9,6 +9,17 @@
 #define COM4 0x2E8
 
 typedef enum {
+    SIO_OK           = 1,
+    SIO_BADPORT      = -1,
+    SIO_NODATA       = -4,
+    SIO_OPENFAIL     = -5,
+    SIO_RTS_BY_HW    = -6,
+    SIO_BADPARM      = -7,
+    SIO_ABORT_WRITE  = -11,
+    SIO_WRITETIMEOUT = -12
+} serial_status_t;
+
+typedef enum {
     SERIAL_DATA_5B = 0x00,
     SERIAL_DATA_6B = 0x01,
     SERIAL_DATA_7B = 0x02,
@@ -36,14 +47,16 @@ typedef struct {
     serial_parity_t parity;
 } serial_config_t;
 
-void serial_init(uint16_t base_port, serial_config_t config);
+serial_status_t serial_init(uint16_t base_port, serial_config_t config);
 
-void serial_putc(uint16_t port, char c);
+serial_status_t serial_putc(uint16_t port, char c);
 
-void serial_puts(uint16_t port, const char* str);
+serial_status_t serial_puts(uint16_t port, const char* str);
 
-void serial_write(uint16_t port, const char* buffer, uint32_t len);
+serial_status_t serial_write(uint16_t port, const char* buffer, uint32_t len);
 
-void serial_getc(uint16_t port, char* c);
+serial_status_t serial_getc(uint16_t port, char* c);
+
+serial_status_t serial_abort_write(uint16_t port);
 
 #endif // MONOLITH_DEVICES_SERIAL_H
