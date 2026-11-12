@@ -16,7 +16,8 @@ typedef enum {
     SIO_RTS_BY_HW    = -6,
     SIO_BADPARM      = -7,
     SIO_ABORT_WRITE  = -11,
-    SIO_WRITETIMEOUT = -12
+    SIO_WRITETIMEOUT = -12,
+    SIO_NOTOPEN      = -13
 } serial_status_t;
 
 typedef enum {
@@ -48,6 +49,8 @@ typedef struct {
 } serial_config_t;
 
 serial_status_t serial_init(uint16_t base_port, serial_config_t config);
+
+serial_status_t serial_close(uint16_t port);
 
 serial_status_t serial_putc(uint16_t port, char c);
 

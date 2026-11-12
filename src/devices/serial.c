@@ -104,6 +104,32 @@ serial_status_t serial_init(uint16_t base_port, serial_config_t config)
     return SIO_OK;
 }
 
+serial_status_t serial_close(uint16_t port)
+{
+    int index = serial_port_index(port);
+    if (index < 0)
+        return SIO_BADPORT;
+
+    if (!serial_port_open[index])
+        return SIO_NOTOPEN;
+
+    serial_port_open[index] = 0;
+    serial_abort_write_flag[index] = 1;
+
+    uint32_t timeout = TIMEOUT;
+    while (((inb(port + 5) & 0x40) == 0) && --timeout) {}
+
+    outb(0x00, port + 1); // запретили прерывания
+
+    outb(0x06, port + 2); // сброс приёмного и передающего FIFO
+
+    outb(0x00, port + 4); // RTS и DTR в не актив состояние
+
+    serial_abort_write_flag[index] = 0;
+
+    return SIO_OK;
+}
+
 serial_status_t serial_putc(uint16_t port, char c)
 {
     int index = serial_port_index(port);
