@@ -24,8 +24,21 @@ static int serial_config_is_valid(const serial_config_t* config)
 {
     if (config->baud_rate == 0) return 0;
 
-    uint32_t divisor = 115200 / config->baud_rate;
-    if (divisor == 0 || divisor > 0xFFFF) return 0;
+    static const uint32_t valid_bauds[] = {
+        110, 300, 600, 1200, 2400, 4800, 9600,
+        14400, 19200, 38400, 57600, 115200,
+        230400, 460800, 921600
+    };
+    size_t count = sizeof(valid_bauds) / sizeof(valid_bauds[0]);
+    
+    int baud_valid = 0;
+    for (size_t i = 0; i < count; i++) {
+        if (valid_bauds[i] == config->baud_rate) {
+            baud_valid = 1;
+            break;
+        }
+    }
+    if (!baud_valid) return 0;
 
     if ((uint32_t)config->data_bits > (uint32_t)SERIAL_DATA_8B) return 0;
 
@@ -49,15 +62,9 @@ static int serial_config_is_valid(const serial_config_t* config)
     return 1;
 }
 
-static int serial_port_is_open(uint16_t port)
+serial_status_t serial_init(uint16_t port, serial_config_t config)
 {
     int index = serial_port_index(port);
-    return (index >= 0) && (serial_port_open[index] != 0);
-}
-
-serial_status_t serial_init(uint16_t base_port, serial_config_t config)
-{
-    int index = serial_port_index(base_port);
     if (index < 0)
         return SIO_BADPORT;
 
@@ -67,13 +74,13 @@ serial_status_t serial_init(uint16_t base_port, serial_config_t config)
     if (!serial_config_is_valid(&config))
         return SIO_BADPARM;
 
-    outb(0x00, base_port + 1);  // запретили прерывания
+    outb(0x00, port + 1);  // запретили прерывания
 
-    outb(0x80, base_port + 3);  // Вкл DLAB
+    outb(0x80, port + 3);  // Вкл DLAB
 
     uint32_t divisor = 115200 / config.baud_rate;  // делитель
-    outb((uint8_t)(divisor & 0xFF), base_port + 0);         // запись младшего байта делителя тактового сигнала
-    outb((uint8_t)((divisor >> 8) & 0xFF), base_port + 1);  // запись старшего байта делителя тактового сигнала
+    outb((uint8_t)(divisor & 0xFF), port + 0);         // запись младшего байта делителя тактового сигнала
+    outb((uint8_t)((divisor >> 8) & 0xFF), port + 1);  // запись старшего байта делителя тактового сигнала
 
     uint8_t stop_bits = 0;
     switch(config.stop_bits)
@@ -92,11 +99,11 @@ serial_status_t serial_init(uint16_t base_port, serial_config_t config)
     }
 
     uint8_t lcr = (uint8_t)(config.data_bits | stop_bits | config.parity);
-    outb(lcr, base_port + 3);   // выкл DLAB, биты данных, стоповые, чётности
+    outb(lcr, port + 3);   // выкл DLAB, биты данных, стоповые, чётности
 
-    outb(0xC7, base_port + 2);  // вкл FIFO на 14 байт
+    outb(0xC7, port + 2);  // вкл FIFO на 14 байт
 
-    outb(0x03, base_port + 4); // RTS и DTR в актив состояние
+    outb(0x0B, port + 4); // RTS, DTR, OUT2 в актив состояние
 
     serial_port_open[index] = 1;
     serial_abort_write_flag[index] = 0;
@@ -133,8 +140,11 @@ serial_status_t serial_close(uint16_t port)
 serial_status_t serial_putc(uint16_t port, char c)
 {
     int index = serial_port_index(port);
-    if (index < 0 || !serial_port_open[index])
+    if (index < 0)
         return SIO_BADPORT;
+
+    if (!serial_port_open[index])
+        return SIO_NOTOPEN;
 
     if (serial_abort_write_flag[index])
     {
@@ -165,8 +175,12 @@ serial_status_t serial_puts(uint16_t port, const char* str)
     if (str == 0)
         return SIO_BADPARM;
 
-    if (!serial_port_is_open(port))
+    int index = serial_port_index(port);
+    if (index < 0)
         return SIO_BADPORT;
+
+    if (!serial_port_open[index])
+        return SIO_NOTOPEN;
 
     while (*str != '\0')
     {
@@ -185,25 +199,31 @@ serial_status_t serial_puts(uint16_t port, const char* str)
     return SIO_OK;
 }
 
-serial_status_t serial_write(uint16_t port, const char* buffer, uint32_t len)
+serial_status_t serial_write(uint16_t port, const void* buffer, size_t len)
 {
-    if (buffer == 0)
+    if (buffer == NULL)
         return SIO_BADPARM;
 
-    if (!serial_port_is_open(port))
+    int index = serial_port_index(port);
+    if (index < 0)
         return SIO_BADPORT;
 
-    for (uint32_t i = 0; i < len; ++i)
+    if (!serial_port_open[index])
+        return SIO_NOTOPEN;
+
+    const uint8_t* bytes = (const uint8_t*)buffer;
+    
+    for (size_t i = 0; i < len; ++i)
     {
         serial_status_t status;
 
-        if (buffer[i] == '\n')
+        if (bytes[i] == (uint8_t)'\n')
         {
             status = serial_putc(port, '\r');
             if (status != SIO_OK) return status;
         }
 
-        status = serial_putc(port, buffer[i]);
+        status = serial_putc(port, (char)bytes[i]);
         if (status != SIO_OK) return status;
     }
 
@@ -215,8 +235,12 @@ serial_status_t serial_getc(uint16_t port, char* c)
     if (c == 0)
         return SIO_BADPARM;
 
-    if (!serial_port_is_open(port))
+    int index = serial_port_index(port);
+    if (index < 0)
         return SIO_BADPORT;
+
+    if (!serial_port_open[index])
+        return SIO_NOTOPEN;
 
     if ((inb(port + 5) & 0x01) == 0)
         return SIO_NODATA;
@@ -228,8 +252,12 @@ serial_status_t serial_getc(uint16_t port, char* c)
 
 serial_status_t serial_abort_write(uint16_t port)
 {
-    if (!serial_port_is_open(port))
+    int index = serial_port_index(port);
+    if (index < 0)
         return SIO_BADPORT;
+
+    if (!serial_port_open[index])
+        return SIO_NOTOPEN;
 
     serial_abort_write_flag[serial_port_index(port)] = 1;
     return SIO_OK;
