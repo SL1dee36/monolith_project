@@ -1,7 +1,10 @@
 #include "devices/kprintf.h"
 #include "devices/serial.h"
-
 #include <stdbool.h>
+#include <stdarg.h>
+#include <stddef.h>
+#include <stdint.h>
+
 
 static void kprintf_unsigned(uint64_t val, uint8_t base, bool uppercase) {
     const char *digits = uppercase ? "0123456789ABCDEF" : "0123456789abcdef";
