@@ -1,28 +1,31 @@
 #include "memmap.h"
+#include "limine_reqs.h"
 #include <limine.h>
 
-#define LIMINE_MEMMAP_USABLE                 0
-#define LIMINE_MEMMAP_BOOTLOADER_RECLAIMABLE 5
-
-__attribute__((used, section(".requests")))
-static volatile struct limine_memmap_request memmap_request = {
-    .id = { 0xc7b1dd30df4c8b88, 0x0a82e883a194f07b,
-            0x67cf3d9d378a806f, 0xe304acdfc50c3c62 },
-    .revision = 0,
-    .response = 0
-};
-
 static uint64_t total_usable = 0;
+static uint64_t total_reclaimable = 0;
 static uint64_t highest_address = 0;
 static int initialized = 0;
+static memmap_status_t last_status = MEMMAP_ERR_NO_RESPONSE;
 
-static void parse_entries(void) {
+memmap_status_t memmap_init(void) {
+    if (initialized) {
+        return last_status;
+    }
+
     struct limine_memmap_response *resp = memmap_request.response;
     if (!resp) {
-        return;
+        last_status = MEMMAP_ERR_NO_RESPONSE;
+        return last_status;
+    }
+
+    if (resp->entry_count == 0) {
+        last_status = MEMMAP_ERR_EMPTY;
+        return last_status;
     }
 
     total_usable = 0;
+    total_reclaimable = 0;
     highest_address = 0;
 
     for (uint64_t i = 0; i < resp->entry_count; i++) {
@@ -31,9 +34,10 @@ static void parse_entries(void) {
             continue;
         }
 
-        if (entry->type == LIMINE_MEMMAP_USABLE ||
-            entry->type == LIMINE_MEMMAP_BOOTLOADER_RECLAIMABLE) {
+        if (entry->type == LIMINE_MEMMAP_USABLE) {
             total_usable += entry->length;
+        } else if (entry->type == LIMINE_MEMMAP_BOOTLOADER_RECLAIMABLE) {
+            total_reclaimable += entry->length;
         }
 
         uint64_t end = entry->base + entry->length;
@@ -43,13 +47,8 @@ static void parse_entries(void) {
     }
 
     initialized = 1;
-}
-
-void memmap_init(void) {
-    if (initialized) {
-        return;
-    }
-    parse_entries();
+    last_status = MEMMAP_OK;
+    return last_status;
 }
 
 uint64_t memmap_get_total_usable(void) {
@@ -57,6 +56,13 @@ uint64_t memmap_get_total_usable(void) {
         memmap_init();
     }
     return total_usable;
+}
+
+uint64_t memmap_get_total_reclaimable(void) {
+    if (!initialized) {
+        memmap_init();
+    }
+    return total_reclaimable;
 }
 
 uint64_t memmap_get_highest_address(void) {

@@ -11,3 +11,10 @@ volatile LIMINE_BASE_REVISION(3)
 // Маркер конца
 __attribute__((used, section(".requests_end_marker")))
 volatile LIMINE_REQUESTS_END_MARKER
+
+__attribute__((used, section(".requests")))
+volatile struct limine_memmap_request memmap_request = {
+    .id = LIMINE_MEMMAP_REQUEST,
+    .revision = 0,
+    .response = 0
+};

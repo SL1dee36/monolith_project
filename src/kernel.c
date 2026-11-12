@@ -3,7 +3,7 @@
 #include <stdbool.h>
 #include <limine.h>
 
-#include "mm/memmap.h
+#include "mm/memmap.h"
 
 #include "limine_reqs.h"
 #include "idt/idt.h"

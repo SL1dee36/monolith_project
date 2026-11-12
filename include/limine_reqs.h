@@ -6,5 +6,6 @@
 
 // Экспорт переменной ревизии протокола
 extern volatile uint64_t limine_base_revision[3];
+extern volatile struct limine_memmap_request memmap_request;
 
 #endif //LIMINE_REQS_H
