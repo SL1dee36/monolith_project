@@ -62,12 +62,6 @@ _Static_assert(sizeof(gdtr_t) == 10, "GDTR must be 2 + 8 bytes");
 _Static_assert(GDT_KERNEL_DATA == GDT_KERNEL_CODE + 8, "syscall requires kdata right after kcode");
 _Static_assert((GDT_USER_CODE & ~3) == (GDT_USER_DATA & ~3) + 8, "sysret requires ucode right after udata");
 
-void gdt_load(const gdtr_t *gdtr, uint16_t code_sel, uint16_t data_sel) {
-    (void)gdtr;
-    (void)code_sel;
-    (void)data_sel;
-}
-
 void gdt_init(void) {
     /*
      * GDTR хранит линейный адрес таблицы. Таблица лежит в образе ядра
