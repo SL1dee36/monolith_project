@@ -42,22 +42,27 @@ monolith_project/
 
 * **Ubuntu / Debian / Linux Mint:**
 ```bash
-sudo apt update
-sudo apt install -y build-essential git xorriso qemu-system-x86
+sudo apt install -y docker.io qemu-system-x86 gdb make
+sudo systemctl enable --now docker
+sudo usermod -aG docker $USER
 
 ```
 
 
 * **Arch Linux / Manjaro:**
 ```bash
-sudo pacman -Syu --needed base-devel git xorriso qemu-system-x86
+sudo pacman -Syu --needed docker qemu-system-x86 gdb make
+sudo systemctl enable --now docker
+sudo usermod -aG docker $USER
 
 ```
 
 
 * **Fedora / RHEL:**
 ```bash
-sudo dnf install -y @development-tools git xorriso qemu-system-x86
+sudo dnf install -y docker-cli qemu-system-x86 gdb make
+sudo systemctl enable --now docker
+sudo usermod -aG docker $USER
 
 ```
 
@@ -72,6 +77,12 @@ cd monolith_project
 ```
 
 #### Шаг 3. Сборка и запуск
+
+* Сборка тулчейна:
+```bash
+docker build -t x86_64-elf-toolchain:latest .
+
+```
 
 * Сборка ядра и образа ISO:
 ```bash
@@ -92,61 +103,21 @@ make run
 
 ### 2. Инструкция для Windows
 
-#### Способ А. Через WSL2 (Рекомендуемый)
-
-1. **Включите WSL2 и установите Ubuntu** (в PowerShell от администратора):
+**Установите [WSL2](https://learn.microsoft.com/ru-ru/windows/wsl/install) и Ubuntu** (в PowerShell от администратора):
 ```powershell
 wsl --install -d Ubuntu
 
 ```
 
-
-2. **Установите зависимости внутри консоли Ubuntu:**
-```bash
-sudo apt update
-sudo apt install -y build-essential git xorriso qemu-system-x86
+**Запустите wsl2**
+```powershell
+wsl
 
 ```
 
-
-3. **Склонируйте репозиторий и запустите проект:**
-```bash
-git clone https://github.com/SL1dee36/monolith_project.git
-cd monolith_project
-make run
-
-```
+**Далее все шаги аналогичны Linux**
 
 
-
-#### Способ Б. Через MSYS2
-
-1. Скачайте и установите [MSYS2](https://www.msys2.org/).
-2. Запустите терминал **MSYS2 UCRT64** и выполните установку пакетов:
-```bash
-pacman -Syu
-pacman -S --needed mingw-w64-ucrt-x86_64-gcc \
-                   mingw-w64-ucrt-x86_64-make \
-                   mingw-w64-ucrt-x86_64-xorriso \
-                   mingw-w64-ucrt-x86_64-qemu \
-                   git
-
-```
-
-
-3. Сборка и запуск:
-* Сборка образа:
-```bash
-mingw32-make
-
-```
-
-
-* Запуск в QEMU:
-```bash
-mingw32-make run
-
-```
 
 
 
