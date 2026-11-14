@@ -1,2 +1,6 @@
 build/
 external/limine
+*~*
+*swap*
+docs
+
