@@ -5,10 +5,11 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#define MAX_PARAMETERS 64   /* Максимальное число "%" в строке аргументов */
 
 static void kprintf_unsigned(uint64_t val, uint8_t base, bool uppercase) {
     const char *digits = uppercase ? "0123456789ABCDEF" : "0123456789abcdef";
-    char buf;
+    char buf[MAX_PARAMETERS];
     size_t count = 0;
 
     if (val == 0) {
