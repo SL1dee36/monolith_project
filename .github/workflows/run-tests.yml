@@ -1,0 +1,46 @@
+on:
+  workflow_call:
+jobs:
+  test:
+    name: Unit tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify compiler
+        run: gcc --version
+
+      # ---------- test_conv ----------
+      - name: Build test_conv
+        run: |
+          gcc -std=c11 -Wall -Wextra -Werror \
+              -Iinclude \
+              tests/test_conv.c src/lib/conv.c \
+              -o tests/test_conv
+
+      - name: Run test_conv
+        run: ./tests/test_conv
+
+      # ---------- test_idt (host) ----------
+      - name: Build test_idt (host)
+        run: |
+          gcc -std=c11 -Wall -Wextra -Werror \
+              -Iinclude \
+              tests/test_idt.c src/idt/idt.c \
+              -o tests/test_idt
+
+      - name: Run test_idt
+        run: ./tests/test_idt
+
+      # ---------- test_string ----------
+      - name: Build test_string
+        run: |
+          gcc -std=c11 -Wall -Wextra -Werror \
+              -Iinclude \
+              tests/test_string.c src/lib/string.c \
+              -o tests/test_string
+
+      - name: Run test_string
+        run: ./tests/test_string
