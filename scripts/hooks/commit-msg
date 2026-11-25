@@ -3,7 +3,15 @@
 COMMIT_MSG_FILE=$1
 COMMIT_MSG=$(cat "$COMMIT_MSG_FILE")
 
-# Разрешенные префиксы (английские), двоеточие и любой текст после него
+# Пропускаем системные сообщения Git (Merge, Revert, fixup!, squash!)
+# case проверяет, с какого слова начинается сообщение
+case "$COMMIT_MSG" in
+    Merge*|Revert*|fixup!*|squash!*)
+        exit 0
+        ;;
+esac
+
+# Разрешенные префиксы, двоеточие и любой текст после него
 VALID_PATTERN="^(Feat|Fix|Refactor|Docs|Style|Test|Chore)(\([a-zA-Z0-9_-]+\))?: .+"
 
 if ! echo "$COMMIT_MSG" | grep -Eq "$VALID_PATTERN"; then
