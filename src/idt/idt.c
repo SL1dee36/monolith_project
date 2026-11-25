@@ -1,4 +1,5 @@
 #include "idt/idt.h"
+#include "idt/pic.h"
 #include "gdt/gdt.h"
 
 static idt_entry_t idt[IDT_ENTRIES] __attribute__((aligned(0x10)));
@@ -249,5 +250,8 @@ void idt_init(void) {
 
     idt_load(&idtr);
 
+    pic_init();
+
     serial_puts("[OK] IDT: 256 descriptors initialized\n");
+    serial_puts("[OK] PIC: remapped, all IRQs masked\n");
 }
