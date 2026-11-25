@@ -1,3 +1,7 @@
 build/
 external/limine
 .vs/
+*~*
+*swap*
+docs
+
