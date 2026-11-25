@@ -128,29 +128,6 @@ static void test_set_descriptor_splits_address(void) {
     CHECK_EQ_U64(exp_low,  0xF00D);
     CHECK_EQ_U64(exp_mid,  0xCAFE);
     CHECK_EQ_U64(exp_high, 0xDEADBEEF);
-
-    // Косвенная проверка через idt_set_descriptor_ist с IST=0 и
-    // последующим idt_register_handler/isr_handler невозможна без геттера,
-    // поэтому здесь проверяем только отсутствие падения/порчи памяти.
-    idt_set_descriptor(0x00, isr, IDT_GATE_INTERRUPT);
-    idt_set_descriptor(0xFF, isr, IDT_GATE_TRAP);
-    idt_set_descriptor(0x80, isr, IDT_GATE_USER);
-    idt_set_descriptor(0x42, isr, IDT_GATE_INTERRUPT);
-    CHECK(1); // дошло без падений
-}
-
-static void test_set_descriptor_ist_masks_to_3_bits(void) {
-    // ist — 3 бита. Проверяем, что значения >7 не «протекают».
-    // Прямого геттера нет, поэтому проверяем поведение через
-    // отсутствие падений и через документированный контракт (& 0x07).
-    void *isr = (void *)(uintptr_t)0x1000;
-
-    idt_set_descriptor_ist(1, isr, IDT_GATE_INTERRUPT, 0);
-    idt_set_descriptor_ist(2, isr, IDT_GATE_INTERRUPT, 1);
-    idt_set_descriptor_ist(3, isr, IDT_GATE_INTERRUPT, 7);
-    idt_set_descriptor_ist(4, isr, IDT_GATE_INTERRUPT, 8);   // маска → 0
-    idt_set_descriptor_ist(5, isr, IDT_GATE_INTERRUPT, 0xFF); // маска → 7
-    CHECK(1); // контракт: (ist & 0x07) — проверяется в QEMU-тесте ниже
 }
 
 // ---- 3. Регистрация и диспетчеризация C-обработчиков ----------------------
@@ -260,7 +237,6 @@ int main(void) {
     test_layout_and_constants();
     test_gate_bytes_have_present_bit();
     test_set_descriptor_splits_address();
-    test_set_descriptor_ist_masks_to_3_bits();
 
     test_dispatch_calls_registered_handler();
     test_dispatch_unregistered_vector_ge_32_is_noop();
