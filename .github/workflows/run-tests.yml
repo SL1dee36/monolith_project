@@ -18,10 +18,10 @@ jobs:
           gcc -std=c11 -Wall -Wextra -Werror \
               -Iinclude \
               tests/test_conv.c src/lib/conv.c \
-              -o tests/test_conv
+              -o tests/build/test_conv
 
       - name: Run test_conv
-        run: ./tests/test_conv
+        run: ./tests/build/test_conv
 
       # ---------- test_idt (host) ----------
       - name: Build test_idt (host)
@@ -29,10 +29,10 @@ jobs:
           gcc -std=c11 -Wall -Wextra -Werror \
               -Iinclude \
               tests/test_idt.c src/idt/idt.c \
-              -o tests/test_idt
+              -o tests/build/test_idt
 
       - name: Run test_idt
-        run: ./tests/test_idt
+        run: ./tests/build/test_idt
 
       # ---------- test_string ----------
       - name: Build test_string
@@ -40,7 +40,7 @@ jobs:
           gcc -std=c11 -Wall -Wextra -Werror \
               -Iinclude \
               tests/test_string.c src/lib/string.c \
-              -o tests/test_string
+              -o tests/build/test_string
 
       - name: Run test_string
-        run: ./tests/test_string
+        run: ./tests/build/test_string
