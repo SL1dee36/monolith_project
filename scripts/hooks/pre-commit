@@ -1,0 +1,21 @@
+#!/bin/sh
+
+# Пытаемся получить имя ветки. Если не получается (detached HEAD) — пропускаем.
+BRANCH_NAME=$(git symbolic-ref --short HEAD 2>/dev/null)
+
+if [ -z "$BRANCH_NAME" ]; then
+    # Если имя пустое, значит мы в detached HEAD. Пропускаем проверку.
+    exit 0
+fi
+
+# Расширенный список разрешенных префиксов
+VALID_PATTERN="^(feat|fix|refactor|docs|chore|test|style)/[a-zA-Z0-9_-]+$"
+
+if ! echo "$BRANCH_NAME" | grep -Eq "$VALID_PATTERN"; then
+    echo "ОШИБКА: Неправильное имя ветки '$BRANCH_NAME'!"
+    echo "Ветка должна начинаться с одного из префиксов: feat/, fix/, refactor/, docs/, chore/, test/, style/."
+    echo "Например: feat/new-ui или fix/memory-leak"
+    exit 1
+fi
+
+exit 0

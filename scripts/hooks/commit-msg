@@ -1,0 +1,27 @@
+#!/bin/sh
+
+COMMIT_MSG_FILE=$1
+COMMIT_MSG=$(head -n 1 "$COMMIT_MSG_FILE")
+
+# Пропускаем системные сообщения Git (Merge, Revert, fixup!, squash!)
+# case проверяет, с какого слова начинается сообщение
+case "$COMMIT_MSG" in
+    Merge*|Revert*|fixup!*|squash!*)
+        exit 0
+        ;;
+esac
+
+# Разрешенные префиксы, двоеточие и любой текст после него
+VALID_PATTERN="^(Feat|Fix|Refactor|Docs|Style|Test|Chore)(\([a-zA-Z0-9_-]+\))?: .+"
+
+if ! echo "$COMMIT_MSG" | grep -Eq "$VALID_PATTERN"; then
+    echo "ОШИБКА: Неправильный формат сообщения коммита!"
+    echo "Сообщение должно начинаться с типа (Feat:, Fix: и т.д.) и двоеточия с пробелом."
+    echo "Примеры правильных коммитов:"
+    echo "  Feat: добавил проверку имен веток"
+    echo "  Fix(mem): исправил ошибку с памятью"
+    echo "  Docs: обновил инструкцию в README"
+    exit 1
+fi
+
+exit 0
