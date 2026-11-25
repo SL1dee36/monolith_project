@@ -1,40 +1,5 @@
 #include "idt/pic.h"
-
-/**
- * @brief Записать байт в порт ввода-вывода.
- *
- * @param val  Значение для записи.
- * @param port Номер порта.
- */
-static inline void outb(uint8_t val, uint16_t port)
-{
-    __asm__ volatile ("outb %0, %1" : : "a"(val), "Nd"(port));
-}
-
-/**
- * @brief Прочитать байт из порта ввода-вывода.
- *
- * @param port Номер порта.
- *
- * @return Прочитанный байт.
- */
-static inline uint8_t inb(uint16_t port)
-{
-    uint8_t res;
-    __asm__ volatile ("inb %1, %0" : "=a"(res) : "Nd"(port));
-    return res;
-}
-
-/**
- * @brief Короткая аппаратная задержка для медленных устройств.
- *
- * Запись в неиспользуемый порт 0x80 занимает достаточно времени,
- * чтобы 8259A PIC успел обработать предыдущую команду.
- */
-static inline void io_wait(void)
-{
-    outb(0, 0x80);
-}
+#include "arch/io.h"
 
 #define PIC1_COMMAND 0x20
 #define PIC1_DATA    0x21
