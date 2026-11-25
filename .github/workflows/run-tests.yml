@@ -12,6 +12,9 @@ jobs:
       - name: Verify compiler
         run: gcc --version
 
+      - name: Create build folder
+        run: mkdir -p tests/build
+
       # ---------- test_conv ----------
       - name: Build test_conv
         run: |
