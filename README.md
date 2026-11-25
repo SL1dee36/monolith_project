@@ -1,4 +1,8 @@
+<img width="1194" height="299" alt="Frame 1" src="https://github.com/user-attachments/assets/e79c013f-dbf7-4e5f-ac38-6490f15a22f9" />
+
+
 # Monolith Kernel
+
 
 [Ссылка на доску](https://www.figma.com/board/ZalyvC9HoUxTvXOTYur1XN/%D0%AF%D0%B4%D1%80%D0%BE?node-id=0-1&t=hGzdlCd0FHKQjYbx-0)
 
