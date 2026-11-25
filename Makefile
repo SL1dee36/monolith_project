@@ -87,7 +87,7 @@ CFLAGS = $(WARNFLAGS) -std=c11 -O2 -g \
          -ffreestanding -fno-stack-protector -fno-stack-check \
          -fno-lto -fno-pie -fno-pic -m64 \
          -march=x86-64 -mcmodel=kernel -mno-red-zone -mno-mmx -mno-sse -mno-sse2 \
-         -Iinclude -Isrc -Isrc/mm -I$(LIMINE_DIR)
+         -Iinclude -I$(LIMINE_DIR)
 
 # Флаги компоновщика:
 LDFLAGS = -nostdlib -static -m elf_x86_64 -z max-page-size=0x1000 -T config/linker.ld

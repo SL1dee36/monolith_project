@@ -3,7 +3,7 @@
 #include <stdbool.h>
 #include <limine.h>
 
-#include "mm/memmap.h"
+#include "memmap.h"
 
 #include "limine_reqs.h"
 #include "idt/idt.h"
@@ -27,6 +27,12 @@ void kmain(void) {
     }
 
     idt_init();
+    memmap_status_t st = memmap_init();
+    if (st != MEMMAP_OK) {
+        // TODO: вывести код ошибки st в serial / panic
+        // Пока просто останавливаемся — без карты памяти работать нельзя
+        hcf();
+    }
     serial_print("[OK] Monolith kernel: ready\n");
      memmap_init();
 

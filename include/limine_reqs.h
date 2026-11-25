@@ -1,5 +1,5 @@
-#ifndef MONOLITH_KERNAL_LIMINE_REQS_H
-#define MONOLITH_KERNAL_LIMINE_REQS_H
+#ifndef MONOLITH_KERNEL_LIMINE_REQS_H
+#define MONOLITH_KERNEL_LIMINE_REQS_H
 
 #include <limine.h>
 #include <stdint.h>

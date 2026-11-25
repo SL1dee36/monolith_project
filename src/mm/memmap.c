@@ -3,7 +3,7 @@
 #include <limine.h>
 
 // --- Статическое состояние ---------------------------------------------------
-static memmap_entry_t   *entries         = 0;   // копия карты
+static memmap_entry_t   *entries         = NULL;   // копия карты
 static size_t            entry_count     = 0;
 static uint64_t          total_usable    = 0;
 static uint64_t          total_reclaimable = 0;
@@ -45,7 +45,6 @@ memmap_status_t memmap_init(void) {
     // --- Выделяем память под копию -------------------------------------------
     // В учебном проекте здесь может быть kmalloc. Пока — статический буфер,
     // чтобы не зависеть от аллокатора (он сам ещё не готов).
-    // Подбери размер под свой проект; 256 записей обычно с запасом.
     #define MEMMAP_MAX_ENTRIES 256
     static memmap_entry_t static_entries[MEMMAP_MAX_ENTRIES];
 
@@ -69,7 +68,14 @@ memmap_status_t memmap_init(void) {
             total_reclaimable += src->length;
         }
 
-        uint64_t end = src->base + src->length;
+        // Wrap-around guard: если length > UINT64_MAX - base — регион битый,
+        // не даём end переполниться.
+        uint64_t end;
+        if (src->length > UINT64_MAX - src->base) {
+            end = UINT64_MAX;
+        } else {
+            end = src->base + src->length;
+        }
         if (end > highest_address) highest_address = end;
 
         if (entry_count < n) {
@@ -86,8 +92,8 @@ memmap_status_t memmap_init(void) {
 }
 
 // --- Статус ------------------------------------------------------------------
-memmap_status_t memmap_get_status(void)      { return status; }
-int             memmap_is_initialized(void)  { return status != MEMMAP_NOT_INITIALIZED && status != MEMMAP_ERR_NO_RESPONSE && status != MEMMAP_ERR_EMPTY && status != MEMMAP_ERR_NO_MEMORY; }
+memmap_status_t memmap_get_status(void)     { return status; }
+int             memmap_is_initialized(void) { return status == MEMMAP_OK; }
 
 // --- Статистика (без ленивой инициализации) ---------------------------------
 uint64_t memmap_get_total_usable(void)      { return total_usable; }
@@ -98,7 +104,7 @@ uint64_t memmap_get_highest_address(void)   { return highest_address; }
 size_t memmap_get_entry_count(void) { return entry_count; }
 
 const memmap_entry_t *memmap_get_entry(size_t index) {
-    if (index >= entry_count) return 0;
+    if (index >= entry_count) return NULL;
     return &entries[index];
 }
 
@@ -116,11 +122,14 @@ int memmap_find_free_region(uint64_t size, uint64_t align, uint64_t *out_base) {
         const memmap_entry_t *e = &entries[i];
         if (e->type != MEMMAP_ENTRY_USABLE) continue;
 
+        // Wrap-around guard: битый регион — пропускаем
+        if (e->length > UINT64_MAX - e->base) continue;
+        uint64_t end = e->base + e->length;
+
         uint64_t start = (e->base + align - 1) & ~(align - 1);
-        if (start < e->base) continue;                     // переполнение
-        if (e->base + e->length < start) continue;         // регион слишком мал
-        uint64_t avail = (e->base + e->length) - start;
-        if (avail >= size) {
+        if (start < e->base) continue;   // переполнение при выравнивании
+        if (end < start)     continue;   // регион слишком мал
+        if (end - start >= size) {
             *out_base = start;
             return 1;
         }
