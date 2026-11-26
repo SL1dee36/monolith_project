@@ -56,12 +56,18 @@ static void init_stub_table(void) {
     }
 }
 
-// ---- заглушки символов из idt.S (на хосте lidt не нужен) -------------------
+// ---- заглушки символов из idt.S и pic.c (на хосте не нужны) ---------------
 
 // idt.c вызывает idt_load() из idt_init(); в host-сборке idt.S не линкуется,
 // поэтому даём пустое определение. В QEMU используется настоящий idt_load.
 void idt_load(const idtr_t *idtr) {
     (void)idtr;
+}
+
+// idt.c вызывает pic_init() (из pic.c). На хосте I/O-порты 0x20/0x21/0xA0/0xA1
+// недоступны (privileged instruction -> STATUS_PRIVILEGED_INSTRUCTION).
+// Для host-тестов логика PIC не нужна — пустая заглушка.
+void pic_init(void) {
 }
 
 // ---- 1. Раскладка структур и константы ------------------------------------
