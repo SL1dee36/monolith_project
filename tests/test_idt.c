@@ -67,12 +67,6 @@ void idt_load(const idtr_t *idtr) {
     (void)idtr;
 }
 
-// idt.c вызывает pic_init() (из pic.c). На хосте I/O-порты 0x20/0x21/0xA0/0xA1
-// недоступны (privileged instruction -> STATUS_PRIVILEGED_INSTRUCTION).
-// Для host-тестов логика PIC не нужна — пустая заглушка.
-void pic_init(void) {
-}
-
 // ---- 1. Раскладка структур и константы ------------------------------------
 
 static void test_layout_and_constants(void) {
