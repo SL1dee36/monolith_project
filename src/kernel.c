@@ -27,18 +27,19 @@ void kmain(void) {
     }
 
     idt_init();
+
+    // Парсинг карты памяти — до любого использования памяти
     memmap_status_t st = memmap_init();
     if (st != MEMMAP_OK) {
-        // TODO: вывести код ошибки st в serial / panic
+        // TODO(pitmerl): вывести код ошибки st в serial / panic
         // Пока просто останавливаемся — без карты памяти работать нельзя
         hcf();
     }
+
     serial_print("[OK] Monolith kernel: ready\n");
-     memmap_init();
 
     // Тест невалидной инструкцией, я честно говоря лучшебы поиграл в майнкрафт нежеле вот это всё
     // __asm__ volatile ("ud2");
 
     hcf();
 }
-

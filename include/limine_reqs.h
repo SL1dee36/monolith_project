@@ -12,4 +12,4 @@ extern volatile uint64_t limine_base_revision[3];
 
 extern volatile struct limine_memmap_request memmap_request;
 
-#endif // MONOLITH_KERNAL_LIMINE_REQS_H
+#endif // MONOLITH_KERNEL_LIMINE_REQS_H

@@ -1,5 +1,5 @@
-#ifndef KERNEL_MM_MEMMAP_H
-#define KERNEL_MM_MEMMAP_H
+#ifndef MONOLITH_MM_MEMMAP_H
+#define MONOLITH_MM_MEMMAP_H
 
 #include <stdint.h>
 #include <stddef.h>
@@ -52,4 +52,4 @@ const memmap_entry_t *memmap_get_entries(void);   // указатель на в�
 // возвращает 1 и заполняет *out_base, если найден.
 int memmap_find_free_region(uint64_t size, uint64_t align, uint64_t *out_base);
 
-#endif
+#endif // MONOLITH_MM_MEMMAP_H
