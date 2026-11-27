@@ -82,7 +82,7 @@ struct limine_stack_size_request {
 };
 
 // Запрос на прямое отображение верхней половины (HHDM)
-#define LIMINE_HHDM_REQUEST { LIMINE_COMMON_MAGIC, 0x480cf648210c38f, 0x3c114ee7f78f6f03 }
+#define LIMINE_HHDM_REQUEST { LIMINE_COMMON_MAGIC, 0x48dcf1cb8ad2b852, 0x63984e959a98244b }
 
 struct limine_hhdm_response {
     uint64_t revision;
@@ -147,7 +147,7 @@ struct limine_framebuffer_request {
 };
 
 // Запрос карты памяти
-#define LIMINE_MEMMAP_REQUEST { LIMINE_COMMON_MAGIC, 0x67cf3d9d78ab26be, 0xa4a04d495b36711b }
+#define LIMINE_MEMMAP_REQUEST { LIMINE_COMMON_MAGIC, 0x67cf3d9d378a806f, 0xe304acdfc50c3c62 }
 
 #define LIMINE_MEMMAP_USABLE                 0
 #define LIMINE_MEMMAP_RESERVED               1

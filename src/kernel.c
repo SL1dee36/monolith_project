@@ -6,6 +6,7 @@
 #include "limine_reqs.h"
 #include "gdt/gdt.h"
 #include "idt/idt.h"
+#include "mm/memmap.h"
 
 /**
  * @brief 
@@ -65,6 +66,8 @@ void kmain(void) {
     // и исключение до перехода на нашу таблицу попало бы в чужой сегмент.
     gdt_init();
     idt_init();
+    (void)memmap_init();
+    memmap_print_summary();
     serial_print("[OK] Monolith kernel: ready\n");
     
     // Тест невалидной инструкцией, я честно говоря лучшебы поиграл в майнкрафт нежеле вот это всё

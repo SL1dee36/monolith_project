@@ -1,3 +1,4 @@
+#include <stddef.h>
 #include "limine_reqs.h"
 
 // Маркер начала
@@ -7,6 +8,22 @@ volatile LIMINE_REQUESTS_START_MARKER
 // Запрос ревизии
 __attribute__((used, section(".requests")))
 volatile LIMINE_BASE_REVISION(3)
+
+// Запрос карты памяти Limine
+__attribute__((used, section(".requests")))
+volatile struct limine_memmap_request limine_memmap_request = {
+    .id = LIMINE_MEMMAP_REQUEST,
+    .revision = 0,
+    .response = NULL
+};
+
+// Запрос смещения Higher Half Direct Map (HHDM)
+__attribute__((used, section(".requests")))
+volatile struct limine_hhdm_request limine_hhdm_request = {
+    .id = LIMINE_HHDM_REQUEST,
+    .revision = 0,
+    .response = NULL
+};
 
 // Маркер конца
 __attribute__((used, section(".requests_end_marker")))
