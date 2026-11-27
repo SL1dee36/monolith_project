@@ -101,9 +101,8 @@ memmap_status_t memmap_init(void) {
                    type == MEMMAP_ENTRY_ACPI_RECLAIMABLE) {
             uint64_t next_recl = 0U;
             memmap_total_reclaimable =
-                add_u64_overflow(memmap_total_reclaimable, src->length, &next_recl)
-                    ? UINT64_MAX
-                    : next_recl;
+                add_u64_overflow(memmap_total_reclaimable, src->length, &next_recl) ? UINT64_MAX
+                                                                                    : next_recl;
         }
 
         uint64_t end = 0U;
