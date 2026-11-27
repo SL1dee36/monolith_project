@@ -1,6 +1,6 @@
 BasedOnStyle: LLVM
 Language: Cpp
-Standard: c11
+Standard: Auto
 IndentWidth: 4
 TabWidth: 4
 UseTab: Never
