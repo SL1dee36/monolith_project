@@ -71,13 +71,6 @@ memmap_status_t memmap_init(void);
 memmap_status_t memmap_get_status(void);
 
 /**
- * @brief Проверяет, успешно ли инициализирована карта памяти.
- *
- * @return true, если статус равен MEMMAP_OK, иначе false.
- */
-bool memmap_is_initialized(void);
-
-/**
  * @brief Возвращает количество сохранённых записей карты памяти.
  *
  * @return Число записей (не более MEMMAP_MAX_ENTRIES), 0 до инициализации.

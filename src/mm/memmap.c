@@ -55,6 +55,7 @@ static void reset_memmap_state(void) {
     memmap_total_reclaimable = 0U;
     memmap_highest_address = 0U;
     memmap_hhdm_offset = 0U;
+    memmap_status = MEMMAP_NOT_INITIALIZED;
 }
 
 memmap_status_t memmap_init(void) {
@@ -135,10 +136,6 @@ memmap_status_t memmap_init(void) {
 
 memmap_status_t memmap_get_status(void) {
     return memmap_status;
-}
-
-bool memmap_is_initialized(void) {
-    return memmap_status == MEMMAP_OK;
 }
 
 size_t memmap_get_entry_count(void) {
