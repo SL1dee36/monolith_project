@@ -1,0 +1,142 @@
+name: CI/CD — Style, Build & Artifacts
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: write
+
+jobs:
+  format-and-style:
+    name: Code Formatting & Style Check
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install clang-format
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-format
+
+      - name: Check repository style rules (style_guide.md)
+        run: |
+          echo "==> Checking for tabs in include/ and src/..."
+          if grep -rn $'\t' include/ src/; then
+            echo "ERROR: Tabs are forbidden by docs/style_guide.md (use 4 spaces)."
+            exit 1
+          fi
+
+          echo "==> Checking for #pragma once..."
+          if grep -rn '#pragma once' include/ src/; then
+            echo "ERROR: #pragma once is forbidden; use MONOLITH_<MODULE>_<FILE>_H guards."
+            exit 1
+          fi
+
+          echo "==> Checking include guards in include/..."
+          for hdr in $(find include -name '*.h' ! -path 'include/limine.h'); do
+            if ! grep -Eq '^#ifndef MONOLITH_' "$hdr"; then
+              echo "ERROR: Missing MONOLITH_* include guard in $hdr"
+              exit 1
+            fi
+          done
+
+      - name: Check clang-format on changed C/H files
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE_SHA="${{ github.event.pull_request.base.sha }}"
+            HEAD_SHA="${{ github.sha }}"
+          else
+            BASE_SHA=$(git rev-parse HEAD~1 2>/dev/null || echo "")
+            HEAD_SHA="HEAD"
+          fi
+
+          if [ -z "$BASE_SHA" ]; then
+            echo "Initial commit or shallow history, skipping diff clang-format."
+            exit 0
+          fi
+
+          CHANGED_FILES=$(git diff --name-only --diff-filter=ACMRTUXB "$BASE_SHA" "$HEAD_SHA" \
+            | grep -E '^(src|include)/.*\.(c|h)$' \
+            | grep -v '^include/limine\.h$' || true)
+
+          if [ -z "$CHANGED_FILES" ]; then
+            echo "No changed C/H files to check with clang-format."
+            exit 0
+          fi
+
+          echo "Checking clang-format on:"
+          echo "$CHANGED_FILES"
+          echo "$CHANGED_FILES" | xargs clang-format --dry-run --Werror
+
+  build-and-artifacts:
+    name: Build Kernel, Smoke Test & Upload Artifacts
+    runs-on: ubuntu-latest
+    needs: format-and-style
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build toolchain image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: x86_64-elf-toolchain:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Clean build (zero warnings)
+        run: |
+          make clean
+          make
+
+      - name: Verify ELF and ISO artifacts
+        run: |
+          test -f build/bin/myos.iso
+          test -f build/bin/kernel.elf
+          ls -lh build/bin/
+          file build/bin/kernel.elf
+          readelf -h build/bin/kernel.elf
+
+      - name: QEMU boot smoke test
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-x86
+          timeout 12 qemu-system-x86_64 \
+            -cdrom build/bin/myos.iso \
+            -M q35 -m 512M \
+            -display none \
+            -serial file:qemu_serial.log \
+            -no-reboot -no-shutdown || true
+          cat qemu_serial.log
+          grep -q "\[OK\] Monolith kernel: ready" qemu_serial.log
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: monolith-kernel-${{ github.sha }}
+          path: |
+            build/bin/myos.iso
+            build/bin/kernel.elf
+          retention-days: 14
+
+      - name: Publish GitHub Release on tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            build/bin/myos.iso
+            build/bin/kernel.elf
+          generate_release_notes: true
