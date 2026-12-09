@@ -50,7 +50,7 @@ static void bitmap_set(uint64_t frame) {
 }
 
 static void bitmap_clear(uint64_t frame) {
-    pmm_bitmap[frame / 8U] &= (uint8_t)~(1U << (frame % 8U));
+    pmm_bitmap[frame / 8U] &= (uint8_t) ~(1U << (frame % 8U));
 }
 
 static void mark_region_free(uint64_t base, uint64_t length) {
@@ -109,6 +109,102 @@ static void mark_region_used(uint64_t base, uint64_t length) {
     }
 }
 
+static bool region_overlaps_non_usable(uint64_t base, uint64_t end) {
+    size_t entry_count = memmap_get_entry_count();
+    for (size_t i = 0U; i < entry_count; i++) {
+        const memmap_entry_t *entry = memmap_get_entry(i);
+        if (entry == NULL || entry->type == MEMMAP_ENTRY_USABLE || entry->length == 0U) {
+            continue;
+        }
+
+        uint64_t entry_end = 0U;
+        if (add_u64_overflow(entry->base, entry->length, &entry_end)) {
+            entry_end = UINT64_MAX;
+        }
+
+        if (base < entry_end && entry->base < end) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool frame_is_usable_ram(uint64_t phys_addr) {
+    uint64_t frame_end = 0U;
+    if (add_u64_overflow(phys_addr, PMM_PAGE_SIZE, &frame_end)) {
+        return false;
+    }
+
+    if (region_overlaps_non_usable(phys_addr, frame_end)) {
+        return false;
+    }
+
+    size_t entry_count = memmap_get_entry_count();
+    for (size_t i = 0U; i < entry_count; i++) {
+        const memmap_entry_t *entry = memmap_get_entry(i);
+        if (entry == NULL || entry->type != MEMMAP_ENTRY_USABLE || entry->length == 0U) {
+            continue;
+        }
+
+        uint64_t entry_end = 0U;
+        if (add_u64_overflow(entry->base, entry->length, &entry_end)) {
+            entry_end = UINT64_MAX;
+        }
+
+        if (entry->base <= phys_addr && frame_end <= entry_end) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+static bool find_bitmap_region(uint64_t size, uint64_t *out_base) {
+    uint64_t candidate = 0U;
+    uint64_t candidate_end = 0U;
+    if (memmap_find_free_region(size, PMM_PAGE_SIZE, &candidate) && candidate >= PMM_PAGE_SIZE &&
+        !add_u64_overflow(candidate, size, &candidate_end) &&
+        !region_overlaps_non_usable(candidate, candidate_end)) {
+        *out_base = candidate;
+        return true;
+    }
+
+    /* Запасной поиск: пропускаем нулевую страницу (phys < PMM_PAGE_SIZE) и non-USABLE области. */
+    size_t entry_count = memmap_get_entry_count();
+    for (size_t i = 0U; i < entry_count; i++) {
+        const memmap_entry_t *entry = memmap_get_entry(i);
+        if (entry == NULL || entry->type != MEMMAP_ENTRY_USABLE || entry->length == 0U) {
+            continue;
+        }
+
+        uint64_t end = 0U;
+        if (add_u64_overflow(entry->base, entry->length, &end)) {
+            continue;
+        }
+
+        uint64_t start = (entry->base < PMM_PAGE_SIZE) ? PMM_PAGE_SIZE : entry->base;
+        uint64_t unaligned_start = 0U;
+        if (add_u64_overflow(start, PMM_PAGE_SIZE - 1U, &unaligned_start)) {
+            continue;
+        }
+
+        uint64_t aligned_start = unaligned_start & ~(PMM_PAGE_SIZE - 1U);
+        if (end < aligned_start || (end - aligned_start) < size) {
+            continue;
+        }
+
+        uint64_t region_end = aligned_start + size;
+        if (region_overlaps_non_usable(aligned_start, region_end)) {
+            continue;
+        }
+
+        *out_base = aligned_start;
+        return true;
+    }
+
+    return false;
+}
+
 static bool free_usable_entry_cb(const memmap_entry_t *entry, void *ctx) {
     (void)ctx;
     mark_region_free(entry->base, entry->length);
@@ -140,7 +236,7 @@ pmm_status_t pmm_init(void) {
 
     uint64_t bitmap_bytes = ceil_div_u64(total_frames, 8U);
     uint64_t bitmap_phys = 0U;
-    if (!memmap_find_free_region(bitmap_bytes, PMM_PAGE_SIZE, &bitmap_phys)) {
+    if (!find_bitmap_region(bitmap_bytes, &bitmap_phys)) {
         pmm_status = PMM_ERR_NO_BITMAP_SPACE;
         return pmm_status;
     }
@@ -238,6 +334,9 @@ bool pmm_free_frame(uint64_t phys_addr) {
         return false;
     }
     if (frame >= pmm_bitmap_start_frame && frame < pmm_bitmap_end_frame) {
+        return false;
+    }
+    if (!frame_is_usable_ram(phys_addr)) {
         return false;
     }
     if (!bitmap_test(frame)) {
