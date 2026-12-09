@@ -7,6 +7,7 @@
 #include "gdt/gdt.h"
 #include "idt/idt.h"
 #include "mm/memmap.h"
+#include "mm/pmm.h"
 
 /**
  * @brief
@@ -68,6 +69,8 @@ void kmain(void) {
     idt_init();
     (void)memmap_init();
     memmap_print_summary();
+    (void)pmm_init();
+    pmm_print_summary();
     serial_print("[OK] Monolith kernel: ready\n");
 
     // Тест невалидной инструкцией, я честно говоря лучшебы поиграл в майнкрафт нежеле вот это всё
