@@ -18,7 +18,7 @@
 #define PIC_ISR_IRQ7_MASK       0x80  /* Бит IRQ7 в ISR каждого PIC */
 #define PIC_ALL_IRQS_MASKED     0xFF  /* Все линии замаскированы */
 
-static void pic_write(uint16_t port, uint8_t value)
+static void pic_write(uint8_t value, uint16_t port)
 {
     outb(value, port);
     io_wait();
@@ -30,20 +30,20 @@ void pic_remap(void)
     uint8_t slave_mask = inb(PIC2_DATA);
 
     // ICW1.
-    pic_write(PIC1_COMMAND, PIC_ICW1_INIT);
-    pic_write(PIC2_COMMAND, PIC_ICW1_INIT);
+    pic_write(PIC_ICW1_INIT, PIC1_COMMAND);
+    pic_write(PIC_ICW1_INIT, PIC2_COMMAND);
 
     // ICW2: новые базовые векторы для master и slave.
-    pic_write(PIC1_DATA, PIC_MASTER_VECTOR);
-    pic_write(PIC2_DATA, PIC_SLAVE_VECTOR);
+    pic_write(PIC_MASTER_VECTOR, PIC1_DATA);
+    pic_write(PIC_SLAVE_VECTOR, PIC2_DATA);
 
     // ICW3: slave подключён к линии IRQ2 master.
-    pic_write(PIC1_DATA, PIC_ICW3_MASTER_CASCADE);
-    pic_write(PIC2_DATA, PIC_ICW3_SLAVE_CASCADE);
+    pic_write(PIC_ICW3_MASTER_CASCADE, PIC1_DATA);
+    pic_write(PIC_ICW3_SLAVE_CASCADE, PIC2_DATA);
 
     // ICW4: режим 8086/88.
-    pic_write(PIC1_DATA, PIC_ICW4_8086);
-    pic_write(PIC2_DATA, PIC_ICW4_8086);
+    pic_write(PIC_ICW4_8086, PIC1_DATA);
+    pic_write(PIC_ICW4_8086, PIC2_DATA);
 
     // Возвращаем маски, которые были до remap.
     outb(master_mask, PIC1_DATA);
@@ -128,14 +128,12 @@ void pic_eoi_master(void)
 bool pic_is_spurious(uint8_t irq)
 {
     if (irq == 7) {
-        outb(PIC_OCW3_READ_ISR, PIC1_COMMAND);
-        io_wait();
+        pic_write(PIC_OCW3_READ_ISR, PIC1_COMMAND);
         return (inb(PIC1_COMMAND) & PIC_ISR_IRQ7_MASK) == 0;
     }
 
     if (irq == 15) {
-        outb(PIC_OCW3_READ_ISR, PIC2_COMMAND);
-        io_wait();
+        pic_write(PIC_OCW3_READ_ISR, PIC2_COMMAND);
         return (inb(PIC2_COMMAND) & PIC_ISR_IRQ7_MASK) == 0;
     }
 
