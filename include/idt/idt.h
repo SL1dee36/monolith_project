@@ -8,14 +8,14 @@
 #define IDT_ENTRIES 256
 
 #define IDT_GATE_INTERRUPT 0x8E
-#define IDT_GATE_TRAP      0x8F
-#define IDT_GATE_USER      0xEE
+#define IDT_GATE_TRAP 0x8F
+#define IDT_GATE_USER 0xEE
 
 typedef struct {
     uint16_t isr_low;
     uint16_t kernel_cs;
-    uint8_t  ist;
-    uint8_t  type_attributes;
+    uint8_t ist;
+    uint8_t type_attributes;
     uint16_t isr_mid;
     uint32_t isr_high;
     uint32_t reserved;
@@ -65,16 +65,16 @@ void kernel_panic(const char *message, const interrupt_frame_t *frame) __attribu
 void serial_print(const char *str);
 
 static inline void interrupts_enable(void) {
-    __asm__ volatile ("sti");
+    __asm__ volatile("sti");
 }
 
 static inline void interrupts_disable(void) {
-    __asm__ volatile ("cli");
+    __asm__ volatile("cli");
 }
 
 static inline bool interrupts_are_enabled(void) {
     uint64_t rflags;
-    __asm__ volatile ("pushfq; pop %0" : "=r"(rflags));
+    __asm__ volatile("pushfq; pop %0" : "=r"(rflags));
     return (rflags & (1ULL << 9)) != 0;
 }
 

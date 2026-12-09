@@ -20,12 +20,12 @@
  *                 первой загрузке селектора, а это запись в таблицу, которую
  *                 мы считаем константной.
  */
-#define ACC_P      (1u << 7)                /**< Бит Present (сегмент в памяти) */
-#define ACC_DPL(n) ((uint8_t)((n) << 5))    /**< Уровень привилегий дескриптора (DPL) */
-#define ACC_S      (1u << 4)                /**< Тип дескриптора (1 = код/данные) */
-#define ACC_E      (1u << 3)                /**< Исполняемый сегмент (1 = код, 0 = данные) */
-#define ACC_RW     (1u << 1)                /**< Доступ на чтение (код) или запись (данные) */
-#define ACC_A      (1u << 0)                /**< Бит Accessed */
+#define ACC_P (1u << 7)                  /**< Бит Present (сегмент в памяти) */
+#define ACC_DPL(n) ((uint8_t)((n) << 5)) /**< Уровень привилегий дескриптора (DPL) */
+#define ACC_S (1u << 4)                  /**< Тип дескриптора (1 = код/данные) */
+#define ACC_E (1u << 3)                  /**< Исполняемый сегмент (1 = код, 0 = данные) */
+#define ACC_RW (1u << 1)                 /**< Доступ на чтение (код) или запись (данные) */
+#define ACC_A (1u << 0)                  /**< Бит Accessed */
 /** @} */
 
 /**
@@ -46,21 +46,21 @@
  * @param access Байт доступа (биты 40..47).
  * @param flags  Ниббл флагов (биты 52..55).
  */
-#define GDT_DESC(access, flags) \
-    ((uint64_t)(access) << 40 | (uint64_t)(flags) << 52)
+#define GDT_DESC(access, flags) ((uint64_t)(access) << 40 | (uint64_t)(flags) << 52)
 
 /** @brief Статическая таблица дескрипторов GDT. */
 static const uint64_t gdt[GDT_ENTRIES] __attribute__((aligned(8))) = {
-    [GDT_IDX_NULL]        = 0,
+    [GDT_IDX_NULL] = 0,
     [GDT_IDX_KERNEL_CODE] = GDT_DESC(ACC_P | ACC_DPL(0) | ACC_S | ACC_E | ACC_RW | ACC_A, FLG_L),
     [GDT_IDX_KERNEL_DATA] = GDT_DESC(ACC_P | ACC_DPL(0) | ACC_S | ACC_RW | ACC_A, 0),
-    [GDT_IDX_USER_DATA]   = GDT_DESC(ACC_P | ACC_DPL(3) | ACC_S | ACC_RW | ACC_A, 0),
-    [GDT_IDX_USER_CODE]   = GDT_DESC(ACC_P | ACC_DPL(3) | ACC_S | ACC_E | ACC_RW | ACC_A, FLG_L),
+    [GDT_IDX_USER_DATA] = GDT_DESC(ACC_P | ACC_DPL(3) | ACC_S | ACC_RW | ACC_A, 0),
+    [GDT_IDX_USER_CODE] = GDT_DESC(ACC_P | ACC_DPL(3) | ACC_S | ACC_E | ACC_RW | ACC_A, FLG_L),
 };
 
 _Static_assert(sizeof(gdtr_t) == 10, "GDTR must be 2 + 8 bytes");
 _Static_assert(GDT_KERNEL_DATA == GDT_KERNEL_CODE + 8, "syscall requires kdata right after kcode");
-_Static_assert((GDT_USER_CODE & ~3) == (GDT_USER_DATA & ~3) + 8, "sysret requires ucode right after udata");
+_Static_assert((GDT_USER_CODE & ~3) == (GDT_USER_DATA & ~3) + 8,
+               "sysret requires ucode right after udata");
 
 void gdt_init(void) {
     /*
@@ -70,11 +70,9 @@ void gdt_init(void) {
      */
     static gdtr_t gdtr;
     gdtr.limit = sizeof(gdt) - 1; /* limit — это последний валидный байт */
-    gdtr.base  = (uint64_t)(uintptr_t)gdt;
+    gdtr.base = (uint64_t)(uintptr_t)gdt;
 
     gdt_load(&gdtr, GDT_KERNEL_CODE, GDT_KERNEL_DATA);
 
     serial_print("[OK] GDT: kernel descriptors loaded\n");
 }
-
-

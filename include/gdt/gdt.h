@@ -27,12 +27,12 @@
  * Значит, kdata должен идти сразу за kcode, а udata — перед ucode.
  */
 enum {
-    GDT_IDX_NULL        = 0, /**< Нулевой дескриптор (обязателен по спецификации x86) */
+    GDT_IDX_NULL = 0,        /**< Нулевой дескриптор (обязателен по спецификации x86) */
     GDT_IDX_KERNEL_CODE = 1, /**< Сегмент кода ядра (Ring 0) */
     GDT_IDX_KERNEL_DATA = 2, /**< Сегмент данных ядра (Ring 0) */
-    GDT_IDX_USER_DATA   = 3, /**< Сегмент данных пользователя (Ring 3) */
-    GDT_IDX_USER_CODE   = 4, /**< Сегмент кода пользователя (Ring 3) */
-    GDT_ENTRIES         = 5  /**< Общее число записей; TSS (16 байт = 2 слота) добавится сюда */
+    GDT_IDX_USER_DATA = 3,   /**< Сегмент данных пользователя (Ring 3) */
+    GDT_IDX_USER_CODE = 4,   /**< Сегмент кода пользователя (Ring 3) */
+    GDT_ENTRIES = 5          /**< Общее число записей; TSS (16 байт = 2 слота) добавится сюда */
 };
 
 /**
@@ -52,10 +52,10 @@ enum {
 #define GDT_KERNEL_DATA GDT_SELECTOR(GDT_IDX_KERNEL_DATA, 0)
 
 /** @brief Селектор сегмента данных пользователя (0x1B). */
-#define GDT_USER_DATA   GDT_SELECTOR(GDT_IDX_USER_DATA,   3)
+#define GDT_USER_DATA GDT_SELECTOR(GDT_IDX_USER_DATA, 3)
 
 /** @brief Селектор сегмента кода пользователя (0x23). */
-#define GDT_USER_CODE   GDT_SELECTOR(GDT_IDX_USER_CODE,   3)
+#define GDT_USER_CODE GDT_SELECTOR(GDT_IDX_USER_CODE, 3)
 
 /**
  * @brief Формат регистра GDTR для инструкции lgdt.
@@ -80,5 +80,3 @@ void gdt_init(void);
 void gdt_load(const gdtr_t *gdtr, uint16_t code_sel, uint16_t data_sel);
 
 #endif
-
-

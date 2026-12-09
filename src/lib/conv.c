@@ -75,8 +75,7 @@ size_t conv_i64_to_dec(int64_t value, char *out, size_t size) {
 
     // Модуль считаем в беззнаковой арифметике: для INT64_MIN она даёт
     // корректные 2^63, чего нельзя сделать обычным -value в int64_t.
-    uint64_t magnitude = (value < 0) ? (uint64_t)0 - (uint64_t)value
-                                     : (uint64_t)value;
+    uint64_t magnitude = (value < 0) ? (uint64_t)0 - (uint64_t)value : (uint64_t)value;
 
     size_t digits = conv_digits_reverse(magnitude, CONV_DEC_BASE, tmp);
     size_t sign_len = (value < 0) ? 1 : 0;

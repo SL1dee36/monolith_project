@@ -20,10 +20,10 @@
 #define PIC_MASTER_VECTOR 0x20
 
 /** @brief Вектор, на который slave PIC выдаёт IRQ8 после remap. */
-#define PIC_SLAVE_VECTOR  0x28
+#define PIC_SLAVE_VECTOR 0x28
 
 /** @brief Общее количество линий IRQ (master + slave). */
-#define PIC_IRQ_COUNT     16
+#define PIC_IRQ_COUNT 16
 
 /**
  * @brief Перепрограммирует master и slave PIC.

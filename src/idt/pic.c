@@ -3,29 +3,27 @@
 #include "arch/io.h"
 
 #define PIC1_COMMAND 0x20
-#define PIC1_DATA    0x21
+#define PIC1_DATA 0x21
 #define PIC2_COMMAND 0xA0
-#define PIC2_DATA    0xA1
+#define PIC2_DATA 0xA1
 
-#define PIC_ICW1_INIT           0x11  /* ICW1: инициализация + ICW4 будет */
-#define PIC_ICW3_MASTER_CASCADE 0x04  /* ICW3 master: slave подключён к IRQ2 */
-#define PIC_ICW3_SLAVE_CASCADE  0x02  /* ICW3 slave: идентификатор каскада */
-#define PIC_ICW4_8086           0x01  /* ICW4: режим 8086/88 */
-#define PIC_EOI_COMMAND         0x20  /* OCW2: End Of Interrupt */
-#define PIC_OCW3_READ_ISR       0x0B  /* OCW3: читать In-Service Register */
-#define PIC_IRQ_PER_CHIP        8     /* Линий IRQ на одном контроллере */
-#define PIC_CASCADE_IRQ         2     /* IRQ2 master — каскад для slave */
-#define PIC_ISR_IRQ7_MASK       0x80  /* Бит IRQ7 в ISR каждого PIC */
-#define PIC_ALL_IRQS_MASKED     0xFF  /* Все линии замаскированы */
+#define PIC_ICW1_INIT 0x11           /* ICW1: инициализация + ICW4 будет */
+#define PIC_ICW3_MASTER_CASCADE 0x04 /* ICW3 master: slave подключён к IRQ2 */
+#define PIC_ICW3_SLAVE_CASCADE 0x02  /* ICW3 slave: идентификатор каскада */
+#define PIC_ICW4_8086 0x01           /* ICW4: режим 8086/88 */
+#define PIC_EOI_COMMAND 0x20         /* OCW2: End Of Interrupt */
+#define PIC_OCW3_READ_ISR 0x0B       /* OCW3: читать In-Service Register */
+#define PIC_IRQ_PER_CHIP 8           /* Линий IRQ на одном контроллере */
+#define PIC_CASCADE_IRQ 2            /* IRQ2 master — каскад для slave */
+#define PIC_ISR_IRQ7_MASK 0x80       /* Бит IRQ7 в ISR каждого PIC */
+#define PIC_ALL_IRQS_MASKED 0xFF     /* Все линии замаскированы */
 
-static void pic_write(uint8_t value, uint16_t port)
-{
+static void pic_write(uint8_t value, uint16_t port) {
     outb(value, port);
     io_wait();
 }
 
-void pic_remap(void)
-{
+void pic_remap(void) {
     uint8_t master_mask = inb(PIC1_DATA);
     uint8_t slave_mask = inb(PIC2_DATA);
 
@@ -50,20 +48,17 @@ void pic_remap(void)
     outb(slave_mask, PIC2_DATA);
 }
 
-void pic_mask_all(void)
-{
+void pic_mask_all(void) {
     outb(PIC_ALL_IRQS_MASKED, PIC1_DATA);
     outb(PIC_ALL_IRQS_MASKED, PIC2_DATA);
 }
 
-void pic_init(void)
-{
+void pic_init(void) {
     pic_remap();
     pic_mask_all();
 }
 
-bool pic_set_mask(uint8_t irq, bool masked)
-{
+bool pic_set_mask(uint8_t irq, bool masked) {
     if (irq >= PIC_IRQ_COUNT) {
         return false;
     }
@@ -98,16 +93,14 @@ bool pic_set_mask(uint8_t irq, bool masked)
     return true;
 }
 
-uint16_t pic_get_mask(void)
-{
+uint16_t pic_get_mask(void) {
     uint16_t master = inb(PIC1_DATA);
     uint16_t slave = inb(PIC2_DATA);
 
     return (uint16_t)(master | (uint16_t)(slave << 8));
 }
 
-bool pic_eoi(uint8_t irq)
-{
+bool pic_eoi(uint8_t irq) {
     if (irq >= PIC_IRQ_COUNT) {
         return false;
     }
@@ -120,13 +113,11 @@ bool pic_eoi(uint8_t irq)
     return true;
 }
 
-void pic_eoi_master(void)
-{
+void pic_eoi_master(void) {
     outb(PIC_EOI_COMMAND, PIC1_COMMAND);
 }
 
-bool pic_is_spurious(uint8_t irq)
-{
+bool pic_is_spurious(uint8_t irq) {
     if (irq == 7) {
         pic_write(PIC_OCW3_READ_ISR, PIC1_COMMAND);
         return (inb(PIC1_COMMAND) & PIC_ISR_IRQ7_MASK) == 0;

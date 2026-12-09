@@ -8,60 +8,58 @@ static isr_handler_t isr_handlers[IDT_ENTRIES];
 
 extern void *isr_stub_table[IDT_ENTRIES];
 
-static const char *const exception_names[32] = {
-    [0]  = "Divide-by-zero Error (#DE)",
-    [1]  = "Debug Exception (#DB)",
-    [2]  = "Non-maskable Interrupt (NMI)",
-    [3]  = "Breakpoint (#BP)",
-    [4]  = "Overflow (#OF)",
-    [5]  = "Bound Range Exceeded (#BR)",
-    [6]  = "Invalid Opcode (#UD)",
-    [7]  = "Device Not Available (#NM)",
-    [8]  = "Double Fault (#DF)",
-    [9]  = "Coprocessor Segment Overrun",
-    [10] = "Invalid TSS (#TS)",
-    [11] = "Segment Not Present (#NP)",
-    [12] = "Stack-Segment Fault (#SS)",
-    [13] = "General Protection Fault (#GP)",
-    [14] = "Page Fault (#PF)",
-    [15] = "Reserved",
-    [16] = "x87 Floating-Point Exception (#MF)",
-    [17] = "Alignment Check (#AC)",
-    [18] = "Machine Check (#MC)",
-    [19] = "SIMD Floating-Point Exception (#XM)",
-    [20] = "Virtualization Exception (#VE)",
-    [21] = "Control Protection Exception (#CP)",
-    [22] = "Reserved",
-    [23] = "Reserved",
-    [24] = "Reserved",
-    [25] = "Reserved",
-    [26] = "Reserved",
-    [27] = "Reserved",
-    [28] = "Reserved",
-    [29] = "VMM Communication Exception (#VC)",
-    [30] = "Security Exception (#SX)",
-    [31] = "Reserved"
-};
+static const char *const exception_names[32] = {[0] = "Divide-by-zero Error (#DE)",
+                                                [1] = "Debug Exception (#DB)",
+                                                [2] = "Non-maskable Interrupt (NMI)",
+                                                [3] = "Breakpoint (#BP)",
+                                                [4] = "Overflow (#OF)",
+                                                [5] = "Bound Range Exceeded (#BR)",
+                                                [6] = "Invalid Opcode (#UD)",
+                                                [7] = "Device Not Available (#NM)",
+                                                [8] = "Double Fault (#DF)",
+                                                [9] = "Coprocessor Segment Overrun",
+                                                [10] = "Invalid TSS (#TS)",
+                                                [11] = "Segment Not Present (#NP)",
+                                                [12] = "Stack-Segment Fault (#SS)",
+                                                [13] = "General Protection Fault (#GP)",
+                                                [14] = "Page Fault (#PF)",
+                                                [15] = "Reserved",
+                                                [16] = "x87 Floating-Point Exception (#MF)",
+                                                [17] = "Alignment Check (#AC)",
+                                                [18] = "Machine Check (#MC)",
+                                                [19] = "SIMD Floating-Point Exception (#XM)",
+                                                [20] = "Virtualization Exception (#VE)",
+                                                [21] = "Control Protection Exception (#CP)",
+                                                [22] = "Reserved",
+                                                [23] = "Reserved",
+                                                [24] = "Reserved",
+                                                [25] = "Reserved",
+                                                [26] = "Reserved",
+                                                [27] = "Reserved",
+                                                [28] = "Reserved",
+                                                [29] = "VMM Communication Exception (#VC)",
+                                                [30] = "Security Exception (#SX)",
+                                                [31] = "Reserved"};
 
 static inline uint64_t read_cr2(void) {
     uint64_t cr2_val;
-    __asm__ volatile ("mov %%cr2, %0" : "=r"(cr2_val));
+    __asm__ volatile("mov %%cr2, %0" : "=r"(cr2_val));
     return cr2_val;
 }
 
 static inline uint64_t read_cr3(void) {
     uint64_t cr3_val;
-    __asm__ volatile ("mov %%cr3, %0" : "=r"(cr3_val));
+    __asm__ volatile("mov %%cr3, %0" : "=r"(cr3_val));
     return cr3_val;
 }
 
 static inline void outb(uint16_t port, uint8_t val) {
-    __asm__ volatile ("outb %0, %1" : : "a"(val), "Nd"(port));
+    __asm__ volatile("outb %0, %1" : : "a"(val), "Nd"(port));
 }
 
 static inline uint8_t inb(uint16_t port) {
     uint8_t ret;
-    __asm__ volatile ("inb %1, %0" : "=a"(ret) : "Nd"(port));
+    __asm__ volatile("inb %1, %0" : "=a"(ret) : "Nd"(port));
     return ret;
 }
 
@@ -143,39 +141,59 @@ static void panic_print_cpu_state(const interrupt_frame_t *frame) {
     serial_puthex(read_cr3());
     serial_puts("\n\n");
 
-    serial_puts("RIP: "); serial_puthex(frame->rip);
-    serial_puts("   CS:     "); serial_puthex(frame->cs);
+    serial_puts("RIP: ");
+    serial_puthex(frame->rip);
+    serial_puts("   CS:     ");
+    serial_puthex(frame->cs);
     serial_puts("\n");
-    serial_puts("RSP: "); serial_puthex(frame->rsp);
-    serial_puts("   SS:     "); serial_puthex(frame->ss);
+    serial_puts("RSP: ");
+    serial_puthex(frame->rsp);
+    serial_puts("   SS:     ");
+    serial_puthex(frame->ss);
     serial_puts("\n");
-    serial_puts("RFLAGS: "); serial_puthex(frame->rflags);
+    serial_puts("RFLAGS: ");
+    serial_puthex(frame->rflags);
     serial_puts("\n\n");
 }
 
 static void panic_print_gprs(const interrupt_frame_t *frame) {
-    serial_puts("RAX: "); serial_puthex(frame->rax);
-    serial_puts("   RBX: "); serial_puthex(frame->rbx);
+    serial_puts("RAX: ");
+    serial_puthex(frame->rax);
+    serial_puts("   RBX: ");
+    serial_puthex(frame->rbx);
     serial_puts("\n");
-    serial_puts("RCX: "); serial_puthex(frame->rcx);
-    serial_puts("   RDX: "); serial_puthex(frame->rdx);
+    serial_puts("RCX: ");
+    serial_puthex(frame->rcx);
+    serial_puts("   RDX: ");
+    serial_puthex(frame->rdx);
     serial_puts("\n");
-    serial_puts("RSI: "); serial_puthex(frame->rsi);
-    serial_puts("   RDI: "); serial_puthex(frame->rdi);
+    serial_puts("RSI: ");
+    serial_puthex(frame->rsi);
+    serial_puts("   RDI: ");
+    serial_puthex(frame->rdi);
     serial_puts("\n");
-    serial_puts("RBP: "); serial_puthex(frame->rbp);
-    serial_puts("   R8:  "); serial_puthex(frame->r8);
+    serial_puts("RBP: ");
+    serial_puthex(frame->rbp);
+    serial_puts("   R8:  ");
+    serial_puthex(frame->r8);
     serial_puts("\n");
-    serial_puts("R9:  "); serial_puthex(frame->r9);
-    serial_puts("   R10: "); serial_puthex(frame->r10);
+    serial_puts("R9:  ");
+    serial_puthex(frame->r9);
+    serial_puts("   R10: ");
+    serial_puthex(frame->r10);
     serial_puts("\n");
-    serial_puts("R11: "); serial_puthex(frame->r11);
-    serial_puts("   R12: "); serial_puthex(frame->r12);
+    serial_puts("R11: ");
+    serial_puthex(frame->r11);
+    serial_puts("   R12: ");
+    serial_puthex(frame->r12);
     serial_puts("\n");
-    serial_puts("R13: "); serial_puthex(frame->r13);
-    serial_puts("   R14: "); serial_puthex(frame->r14);
+    serial_puts("R13: ");
+    serial_puthex(frame->r13);
+    serial_puts("   R14: ");
+    serial_puthex(frame->r14);
     serial_puts("\n");
-    serial_puts("R15: "); serial_puthex(frame->r15);
+    serial_puts("R15: ");
+    serial_puthex(frame->r15);
     serial_puts("\n");
 }
 
@@ -199,21 +217,21 @@ void kernel_panic(const char *message, const interrupt_frame_t *frame) {
     serial_puts("============================================================\n");
 
     for (;;) {
-        __asm__ volatile ("hlt");
+        __asm__ volatile("hlt");
     }
 }
 
 void idt_set_descriptor_ist(uint8_t vector, void *isr, uint8_t flags, uint8_t ist) {
     uint64_t isr_addr = (uint64_t)isr;
 
-    idt[vector].isr_low         = (uint16_t)(isr_addr & 0xFFFF);
+    idt[vector].isr_low = (uint16_t)(isr_addr & 0xFFFF);
     /* Селектор из нашей GDT, а не текущий CS: не зависим от порядка init. */
-    idt[vector].kernel_cs       = GDT_KERNEL_CODE;
-    idt[vector].ist             = (uint8_t)(ist & 0x07);
+    idt[vector].kernel_cs = GDT_KERNEL_CODE;
+    idt[vector].ist = (uint8_t)(ist & 0x07);
     idt[vector].type_attributes = flags;
-    idt[vector].isr_mid         = (uint16_t)((isr_addr >> 16) & 0xFFFF);
-    idt[vector].isr_high        = (uint32_t)((isr_addr >> 32) & 0xFFFFFFFF);
-    idt[vector].reserved        = 0;
+    idt[vector].isr_mid = (uint16_t)((isr_addr >> 16) & 0xFFFF);
+    idt[vector].isr_high = (uint32_t)((isr_addr >> 32) & 0xFFFFFFFF);
+    idt[vector].reserved = 0;
 }
 
 void idt_set_descriptor(uint8_t vector, void *isr, uint8_t flags) {
@@ -256,7 +274,7 @@ void idt_init(void) {
     }
 
     idtr.limit = (uint16_t)(sizeof(idt) - 1);
-    idtr.base  = (uint64_t)&idt[0];
+    idtr.base = (uint64_t)&idt[0];
 
     idt_load(&idtr);
 
