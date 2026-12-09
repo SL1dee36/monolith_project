@@ -50,7 +50,7 @@ static void bitmap_set(uint64_t frame) {
 }
 
 static void bitmap_clear(uint64_t frame) {
-    pmm_bitmap[frame / 8U] &= (uint8_t) ~(1U << (frame % 8U));
+    pmm_bitmap[frame / 8U] &= (uint8_t)~(1U << (frame % 8U));
 }
 
 static void mark_region_free(uint64_t base, uint64_t length) {

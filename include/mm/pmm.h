@@ -11,12 +11,12 @@
  * @brief Статус инициализации физического менеджера памяти (PMM).
  */
 typedef enum {
-    PMM_OK = 0, /**< PMM успешно инициализирован и готов к работе. */
-    PMM_NOT_INITIALIZED, /**< Инициализация PMM ещё не выполнялась. */
+    PMM_OK = 0,               /**< PMM успешно инициализирован и готов к работе. */
+    PMM_NOT_INITIALIZED,      /**< Инициализация PMM ещё не выполнялась. */
     PMM_ERR_MEMMAP_NOT_READY, /**< Карта памяти (memmap) не инициализирована. */
-    PMM_ERR_NO_MEMORY, /**< Нет доступной физической памяти или некорректный HHDM. */
-    PMM_ERR_NO_BITMAP_SPACE, /**< Не найден непрерывный USABLE-регион под bitmap. */
-    PMM_ERR_HHDM_OVERFLOW /**< Переполнение при отображении bitmap через HHDM. */
+    PMM_ERR_NO_MEMORY,        /**< Нет доступной физической памяти или некорректный HHDM. */
+    PMM_ERR_NO_BITMAP_SPACE,  /**< Не найден непрерывный USABLE-регион под bitmap. */
+    PMM_ERR_HHDM_OVERFLOW     /**< Переполнение при отображении bitmap через HHDM. */
 } pmm_status_t;
 
 /**
