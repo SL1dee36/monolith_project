@@ -109,6 +109,19 @@ static int serial_build_lcr(const serial_config_t* config, uint8_t* lcr)
     return 1;
 }
 
+static void serial_program_uart(uint16_t port, uint16_t divisor, uint8_t lcr)
+{
+    outb(0x00, port + 1);  // запретили прерывания
+    outb(0x80, port + 3);  // вкл DLAB
+
+    outb((uint8_t)(divisor & 0xFF), port + 0);        // младший байт делителя
+    outb((uint8_t)((divisor >> 8) & 0xFF), port + 1); // старший байт делителя
+
+    outb(lcr, port + 3); // выкл DLAB, биты данных, стоповые, чётности
+    outb(0xC7, port + 2);  // вкл FIFO на 14 байт
+    outb(0x0B, port + 4);  // RTS, DTR, OUT2 в активное состояние
+}
+
 static int serial_config_is_valid(const serial_config_t* config)
 {
     if (config == NULL)
@@ -156,15 +169,7 @@ serial_status_t serial_init(uint16_t port, serial_config_t config)
     if (!serial_build_lcr(&config, &lcr))
         return SIO_BADPARM;
 
-    outb(0x00, port + 1);  // запретили прерывания
-    outb(0x80, port + 3);  // вкл DLAB
-
-    outb((uint8_t)(divisor & 0xFF), port + 0);        // младший байт делителя
-    outb((uint8_t)((divisor >> 8) & 0xFF), port + 1); // старший байт делителя
-
-    outb(lcr, port + 3); // выкл DLAB, биты данных, стоповые, чётности
-    outb(0xC7, port + 2);  // вкл FIFO на 14 байт
-    outb(0x0B, port + 4);  // RTS, DTR, OUT2 в активное состояние
+    serial_program_uart(port, divisor, lcr);
 
     dev->is_open = 1;
     dev->abort_write = 0;
@@ -229,6 +234,18 @@ serial_status_t serial_putc(uint16_t port, char c)
     return SIO_OK;
 }
 
+static serial_status_t serial_putc_translated(uint16_t port, char c)
+{
+    if (c == '\n')
+    {
+        serial_status_t status = serial_putc(port, '\r');
+        if (status != SIO_OK)
+            return status;
+    }
+
+    return serial_putc(port, c);
+}
+
 serial_status_t serial_puts(uint16_t port, const char* str)
 {
     if (str == NULL)
@@ -243,15 +260,7 @@ serial_status_t serial_puts(uint16_t port, const char* str)
 
     while (*str != '\0')
     {
-        serial_status_t status;
-
-        if (*str == '\n')
-        {
-            status = serial_putc(port, '\r');
-            if (status != SIO_OK) return status;
-        }
-
-        status = serial_putc(port, *str++);
+        serial_status_t status = serial_putc_translated(port, *str++);
         if (status != SIO_OK) return status;
     }
 
@@ -274,15 +283,7 @@ serial_status_t serial_write(uint16_t port, const void* buffer, size_t len)
 
     for (size_t i = 0; i < len; ++i)
     {
-        serial_status_t status;
-
-        if (bytes[i] == (uint8_t)'\n')
-        {
-            status = serial_putc(port, '\r');
-            if (status != SIO_OK) return status;
-        }
-
-        status = serial_putc(port, (char)bytes[i]);
+        serial_status_t status = serial_putc_translated(port, (char)bytes[i]);
         if (status != SIO_OK) return status;
     }
 
