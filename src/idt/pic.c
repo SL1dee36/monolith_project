@@ -18,34 +18,32 @@
 #define PIC_ISR_IRQ7_MASK       0x80  /* Бит IRQ7 в ISR каждого PIC */
 #define PIC_ALL_IRQS_MASKED     0xFF  /* Все линии замаскированы */
 
+static void pic_write(uint16_t port, uint8_t value)
+{
+    outb(value, port);
+    io_wait();
+}
+
 void pic_remap(void)
 {
     uint8_t master_mask = inb(PIC1_DATA);
     uint8_t slave_mask = inb(PIC2_DATA);
 
     // ICW1.
-    outb(PIC_ICW1_INIT, PIC1_COMMAND);
-    io_wait();
-    outb(PIC_ICW1_INIT, PIC2_COMMAND);
-    io_wait();
+    pic_write(PIC1_COMMAND, PIC_ICW1_INIT);
+    pic_write(PIC2_COMMAND, PIC_ICW1_INIT);
 
     // ICW2: новые базовые векторы для master и slave.
-    outb(PIC_MASTER_VECTOR, PIC1_DATA);
-    io_wait();
-    outb(PIC_SLAVE_VECTOR, PIC2_DATA);
-    io_wait();
+    pic_write(PIC1_DATA, PIC_MASTER_VECTOR);
+    pic_write(PIC2_DATA, PIC_SLAVE_VECTOR);
 
     // ICW3: slave подключён к линии IRQ2 master.
-    outb(PIC_ICW3_MASTER_CASCADE, PIC1_DATA);
-    io_wait();
-    outb(PIC_ICW3_SLAVE_CASCADE, PIC2_DATA);
-    io_wait();
+    pic_write(PIC1_DATA, PIC_ICW3_MASTER_CASCADE);
+    pic_write(PIC2_DATA, PIC_ICW3_SLAVE_CASCADE);
 
     // ICW4: режим 8086/88.
-    outb(PIC_ICW4_8086, PIC1_DATA);
-    io_wait();
-    outb(PIC_ICW4_8086, PIC2_DATA);
-    io_wait();
+    pic_write(PIC1_DATA, PIC_ICW4_8086);
+    pic_write(PIC2_DATA, PIC_ICW4_8086);
 
     // Возвращаем маски, которые были до remap.
     outb(master_mask, PIC1_DATA);

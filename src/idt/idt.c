@@ -118,6 +118,67 @@ static void serial_putdec(uint64_t val) {
     }
 }
 
+static void panic_print_vector(const interrupt_frame_t *frame) {
+    serial_puts("Vector:  ");
+    serial_putdec(frame->vector);
+    if (frame->vector < 32 && exception_names[frame->vector] != NULL) {
+        serial_puts(" (");
+        serial_puts(exception_names[frame->vector]);
+        serial_puts(")");
+    }
+    serial_puts("\n");
+}
+
+static void panic_print_cpu_state(const interrupt_frame_t *frame) {
+    serial_puts("Error:   ");
+    serial_puthex(frame->error_code);
+    serial_puts("\n");
+
+    if (frame->vector == 14) {
+        serial_puts("CR2:     ");
+        serial_puthex(read_cr2());
+        serial_puts("\n");
+    }
+    serial_puts("CR3:     ");
+    serial_puthex(read_cr3());
+    serial_puts("\n\n");
+
+    serial_puts("RIP: "); serial_puthex(frame->rip);
+    serial_puts("   CS:     "); serial_puthex(frame->cs);
+    serial_puts("\n");
+    serial_puts("RSP: "); serial_puthex(frame->rsp);
+    serial_puts("   SS:     "); serial_puthex(frame->ss);
+    serial_puts("\n");
+    serial_puts("RFLAGS: "); serial_puthex(frame->rflags);
+    serial_puts("\n\n");
+}
+
+static void panic_print_gprs(const interrupt_frame_t *frame) {
+    serial_puts("RAX: "); serial_puthex(frame->rax);
+    serial_puts("   RBX: "); serial_puthex(frame->rbx);
+    serial_puts("\n");
+    serial_puts("RCX: "); serial_puthex(frame->rcx);
+    serial_puts("   RDX: "); serial_puthex(frame->rdx);
+    serial_puts("\n");
+    serial_puts("RSI: "); serial_puthex(frame->rsi);
+    serial_puts("   RDI: "); serial_puthex(frame->rdi);
+    serial_puts("\n");
+    serial_puts("RBP: "); serial_puthex(frame->rbp);
+    serial_puts("   R8:  "); serial_puthex(frame->r8);
+    serial_puts("\n");
+    serial_puts("R9:  "); serial_puthex(frame->r9);
+    serial_puts("   R10: "); serial_puthex(frame->r10);
+    serial_puts("\n");
+    serial_puts("R11: "); serial_puthex(frame->r11);
+    serial_puts("   R12: "); serial_puthex(frame->r12);
+    serial_puts("\n");
+    serial_puts("R13: "); serial_puthex(frame->r13);
+    serial_puts("   R14: "); serial_puthex(frame->r14);
+    serial_puts("\n");
+    serial_puts("R15: "); serial_puthex(frame->r15);
+    serial_puts("\n");
+}
+
 void kernel_panic(const char *message, const interrupt_frame_t *frame) {
     interrupts_disable();
 
@@ -129,60 +190,9 @@ void kernel_panic(const char *message, const interrupt_frame_t *frame) {
     }
 
     if (frame != NULL) {
-        serial_puts("Vector:  ");
-        serial_putdec(frame->vector);
-        if (frame->vector < 32 && exception_names[frame->vector] != NULL) {
-            serial_puts(" (");
-            serial_puts(exception_names[frame->vector]);
-            serial_puts(")");
-        }
-        serial_puts("\n");
-
-        serial_puts("Error:   ");
-        serial_puthex(frame->error_code);
-        serial_puts("\n");
-
-        if (frame->vector == 14) {
-            serial_puts("CR2:     ");
-            serial_puthex(read_cr2());
-            serial_puts("\n");
-        }
-        serial_puts("CR3:     ");
-        serial_puthex(read_cr3());
-        serial_puts("\n\n");
-
-        serial_puts("RIP: "); serial_puthex(frame->rip);
-        serial_puts("   CS:     "); serial_puthex(frame->cs);
-        serial_puts("\n");
-        serial_puts("RSP: "); serial_puthex(frame->rsp);
-        serial_puts("   SS:     "); serial_puthex(frame->ss);
-        serial_puts("\n");
-        serial_puts("RFLAGS: "); serial_puthex(frame->rflags);
-        serial_puts("\n\n");
-
-        serial_puts("RAX: "); serial_puthex(frame->rax);
-        serial_puts("   RBX: "); serial_puthex(frame->rbx);
-        serial_puts("\n");
-        serial_puts("RCX: "); serial_puthex(frame->rcx);
-        serial_puts("   RDX: "); serial_puthex(frame->rdx);
-        serial_puts("\n");
-        serial_puts("RSI: "); serial_puthex(frame->rsi);
-        serial_puts("   RDI: "); serial_puthex(frame->rdi);
-        serial_puts("\n");
-        serial_puts("RBP: "); serial_puthex(frame->rbp);
-        serial_puts("   R8:  "); serial_puthex(frame->r8);
-        serial_puts("\n");
-        serial_puts("R9:  "); serial_puthex(frame->r9);
-        serial_puts("   R10: "); serial_puthex(frame->r10);
-        serial_puts("\n");
-        serial_puts("R11: "); serial_puthex(frame->r11);
-        serial_puts("   R12: "); serial_puthex(frame->r12);
-        serial_puts("\n");
-        serial_puts("R13: "); serial_puthex(frame->r13);
-        serial_puts("   R14: "); serial_puthex(frame->r14);
-        serial_puts("\n");
-        serial_puts("R15: "); serial_puthex(frame->r15);
-        serial_puts("\n");
+        panic_print_vector(frame);
+        panic_print_cpu_state(frame);
+        panic_print_gprs(frame);
     }
 
     serial_puts("System halted.\n");
