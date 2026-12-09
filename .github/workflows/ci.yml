@@ -89,6 +89,20 @@ jobs:
         with:
           fetch-depth: 2
 
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: true
+
+      - name: Show disk space before toolchain
+        run: df -h
+
       - name: Log in to GHCR
         uses: docker/login-action@v3
         with:
