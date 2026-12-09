@@ -1,56 +1,98 @@
-FROM debian:bookworm
+# syntax=docker/dockerfile:1
+FROM debian:bookworm AS builder
 
-RUN apt-get update && apt-get install -y \
+ARG MAKE_JOBS=2
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     bison \
     flex \
     libgmp-dev \
     libmpc-dev \
     libmpfr-dev \
-    texinfo \
     libisl-dev \
+    texinfo \
     wget \
-    nasm \
-    xorriso \
-    git \
+    xz-utils \
+    ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
 ENV PREFIX=/opt/cross
 ENV TARGET=x86_64-elf
-ENV PATH="$PREFIX/bin:$PATH"
 
 WORKDIR /src
-RUN wget https://ftp.gnu.org/gnu/binutils/binutils-2.47.tar.xz && \
-    wget https://ftp.gnu.org/gnu/gcc/gcc-16.2.0/gcc-16.2.0.tar.xz
 
-RUN tar -xf binutils-2.47.tar.xz && \
-    tar -xf gcc-16.2.0.tar.xz
+RUN wget -q https://ftp.gnu.org/gnu/binutils/binutils-2.47.tar.xz && \
+    wget -q https://ftp.gnu.org/gnu/gcc/gcc-16.2.0/gcc-16.2.0.tar.xz && \
+    tar -xf binutils-2.47.tar.xz && \
+    tar -xf gcc-16.2.0.tar.xz && \
+    rm -f binutils-2.47.tar.xz gcc-16.2.0.tar.xz
 
 # Сборка binutils
 RUN mkdir build-binutils && cd build-binutils && \
     ../binutils-2.47/configure \
-        --target=$TARGET \
+        --target="$TARGET" \
         --prefix="$PREFIX" \
         --with-sysroot \
         --disable-nls \
-        --disable-werror && \
-    make -j$(nproc) && \
+        --disable-werror \
+        --disable-gprof \
+        --disable-gold \
+        --disable-sim \
+        --disable-readline && \
+    make -j"${MAKE_JOBS}" && \
     make install
 
 # Сборка GCC
 RUN mkdir build-gcc && cd build-gcc && \
     ../gcc-16.2.0/configure \
-        --target=$TARGET \
+        --target="$TARGET" \
         --prefix="$PREFIX" \
         --disable-nls \
-        --enable-languages=c,c++ \
-        --without-headers && \
-    make -j$(nproc) all-gcc && \
-    make -j$(nproc) all-target-libgcc && \
-    make install-gcc && \
-    make install-target-libgcc
+        --enable-languages=c \
+        --without-headers \
+        --disable-bootstrap \
+        --disable-multilib \
+        --disable-shared \
+        --disable-threads \
+        --disable-libssp \
+        --disable-libquadmath \
+        --disable-libgomp \
+        --disable-libatomic \
+        --disable-libvtv \
+        --disable-libstdc++-v3 && \
+    make -j"${MAKE_JOBS}" all-gcc all-target-libgcc && \
+    make install-gcc install-target-libgcc
 
-# Очистка исходников
-RUN cd / && rm -rf /src
+# Удаление документации и отладочные символы
+RUN rm -rf "$PREFIX/share/doc" "$PREFIX/share/man" "$PREFIX/share/info" "$PREFIX/share/locale" && \
+    find "$PREFIX" -type f -perm -111 -exec strip --strip-unneeded {} \; 2>/dev/null || true
+
+
+FROM debian:bookworm-slim
+
+# Для сборки host-утилиты Limine
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    make \
+    gcc \
+    libc6-dev \
+    git \
+    ca-certificates \
+    xorriso \
+    nasm \
+    libgmp10 \
+    libmpc3 \
+    libmpfr6 \
+    libisl23 \
+    libstdc++6 \
+    zlib1g \
+    libzstd1 \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /opt/cross /opt/cross
+
+ENV PREFIX=/opt/cross
+ENV TARGET=x86_64-elf
+ENV PATH="$PREFIX/bin:$PATH"
 
 WORKDIR /workdir
