@@ -214,6 +214,8 @@ static void keyboard_irq_handler(interrupt_frame_t *frame) {
     /* передаём в буфер и обработку состояния */
     keyboard_push(scancode);
 
+    serial_print("IRQ1\n");
+
     (void)irq_eoi(1);
 }
 
