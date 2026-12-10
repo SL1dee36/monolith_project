@@ -1,5 +1,6 @@
 #include "drivers/keyboard.h"
 #include "idt/idt.h"
+#include "idt/irq.h"
 #include "idt/pic.h"
 #include "arch/io.h"
 
@@ -132,16 +133,6 @@ static const char keymap_shift[128] = {
 };
 // clang-format on
 
-/* ---------- обёртки над существующим API ядра ---------- */
-static void irq_register(uint8_t irq, isr_handler_t handler) {
-    /* IRQ0..7 приходят на PIC_MASTER_VECTOR + irq */
-    idt_register_handler((uint8_t)(PIC_MASTER_VECTOR + irq), handler);
-}
-
-static void irq_enable(uint8_t irq) {
-    pic_set_mask(irq, false); /* снять маску */
-}
-
 /* ---------- кольцевой буфер: запись ---------- */
 static void keyboard_push(uint8_t scancode) {
     /* обновляем состояние модификаторов и преобразуем в символ */
@@ -236,8 +227,8 @@ void keyboard_init(void) {
     extended_scancode = false;
 
     /* регистрируем обработчик IRQ1 и разрешаем линию */
-    irq_register(1, keyboard_irq_handler);
-    irq_enable(1);
+    (void)irq_register(1, keyboard_irq_handler);
+    (void)irq_enable(1);
 }
 
 bool keyboard_has_data(void) {
