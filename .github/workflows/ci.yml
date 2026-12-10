@@ -56,8 +56,13 @@ jobs:
             BASE_SHA="${{ github.event.pull_request.base.sha }}"
             HEAD_SHA="${{ github.sha }}"
           else
-            BASE_SHA=$(git rev-parse HEAD~1 2>/dev/null || echo "")
+            # Check the whole push, not only the last commit
+            BASE_SHA="${{ github.event.before }}"
             HEAD_SHA="HEAD"
+            # New branch/tag, manual run or force push: "before" is unusable
+            if ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+              BASE_SHA=$(git rev-parse --verify -q HEAD~1 || true)
+            fi
           fi
 
           if [ -z "$BASE_SHA" ]; then
@@ -78,10 +83,27 @@ jobs:
           echo "$CHANGED_FILES"
           echo "$CHANGED_FILES" | xargs clang-format --dry-run --Werror
 
+  host-tests:
+    name: Host Unit Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Run host tests (warnings are errors)
+        shell: bash
+        run: |
+          make test 2>&1 | tee test.log
+          if grep -Ei 'warning *:' test.log; then
+            echo "::error::Host tests produced warnings"
+            exit 1
+          fi
+
   build-and-artifacts:
     name: Build Kernel, Smoke Test & Upload Artifacts
     runs-on: ubuntu-latest
-    needs: format-and-style
+    needs: [format-and-style, host-tests]
 
     steps:
       - name: Checkout code
@@ -135,9 +157,14 @@ jobs:
           fi
 
       - name: Clean build (zero warnings)
+        shell: bash
         run: |
           make clean
-          make
+          make 2>&1 | tee build.log
+          if grep -Ei 'warning *:' build.log; then
+            echo "::error::Build produced warnings"
+            exit 1
+          fi
 
       - name: Verify ELF and ISO artifacts
         run: |
