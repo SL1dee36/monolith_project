@@ -159,3 +159,6 @@ $(LIMINE_BIN):
 	$(MAKE) -C $(LIMINE_DIR)
 
 endif
+
+# Host-тесты (make test). Держать в конце файла.
+include tests/tests.mk
