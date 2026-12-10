@@ -2,7 +2,7 @@ name: CI/CD — Style, Build & Artifacts
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, feature/ci-and-tests ]
     tags: [ 'v*' ]
   pull_request:
     branches: [ main ]
