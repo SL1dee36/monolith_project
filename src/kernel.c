@@ -6,6 +6,7 @@
 #include "limine_reqs.h"
 #include "gdt/gdt.h"
 #include "idt/idt.h"
+#include "drivers/keyboard.h"
 #include "mm/memmap.h"
 #include "mm/pmm.h"
 
@@ -40,6 +41,16 @@ static void hcf(void) {
     }
 }
 
+/**
+ * @brief Переводит процессор в режим ожидания прерываний.
+ *
+ */
+static void idle(void) {
+    for (;;) {
+        __asm__ volatile("hlt");
+    }
+}
+
 void kmain(void);
 
 /**
@@ -52,7 +63,7 @@ void kmain(void);
  *
  * @attention
  *  Функция не должна возвращать управление. В конце выполнения
- *  ядро намеренно останавливается через вызов функции hcf().
+ *  ядро включает прерывания и переходит в режим ожидания idle().
  *
  * @return
  *  void
@@ -71,10 +82,12 @@ void kmain(void) {
     memmap_print_summary();
     (void)pmm_init();
     pmm_print_summary();
+    keyboard_init();
     serial_print("[OK] Monolith kernel: ready\n");
+    interrupts_enable();
 
     // Тест невалидной инструкцией, я честно говоря лучшебы поиграл в майнкрафт нежеле вот это всё
     // __asm__ volatile ("ud2");
 
-    hcf();
+    idle();
 }
