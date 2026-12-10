@@ -90,7 +90,7 @@ CFLAGS = $(WARNFLAGS) -std=c11 -O2 -g \
          -Iinclude -I$(LIMINE_DIR)
 
 # Флаги компоновщика:
-LDFLAGS = -nostdlib -static -m elf_x86_64 -z max-page-size=0x1000 -T config/linker.ld
+LDFLAGS = -nostdlib -static -m elf_x86_64 -z max-page-size=0x1000 -z noexecstack -T config/linker.ld
 
 
 
