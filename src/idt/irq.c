@@ -70,7 +70,8 @@ void irq_dispatch(interrupt_frame_t *frame) {
         return;
     }
 
-    if (frame->vector < PIC_MASTER_VECTOR || frame->vector >= (uint64_t)PIC_MASTER_VECTOR + IRQ_LINE_COUNT) {
+    if (frame->vector < PIC_MASTER_VECTOR ||
+        frame->vector >= (uint64_t)PIC_MASTER_VECTOR + IRQ_LINE_COUNT) {
         return;
     }
 
