@@ -9,6 +9,10 @@
 #include "mm/memmap.h"
 #include "mm/pmm.h"
 
+#include "drivers/pit.h"
+#include "drivers/keyboard.h"
+#include "lib/conv.h"
+
 /**
  * @brief
  *  Вызывает полную и необратимую остановку процессора (Halt and Catch Fire).
@@ -58,23 +62,69 @@ void kmain(void);
  *  void
  */
 void kmain(void) {
-    // Проверяем, понял ли загрузчик нашу ревизию протокола
+    // Проверяем поддержку протокола Limine.
     if (LIMINE_BASE_REVISION_SUPPORTED == false) {
         hcf();
     }
 
-    // Сначала своя GDT: IDT ссылается на её селектор кода (0x08),
-    // и исключение до перехода на нашу таблицу попало бы в чужой сегмент.
+    interrupts_disable();
+
     gdt_init();
     idt_init();
+
     (void)memmap_init();
     memmap_print_summary();
+
     (void)pmm_init();
     pmm_print_summary();
+
     serial_print("[OK] Monolith kernel: ready\n");
 
-    // Тест невалидной инструкцией, я честно говоря лучшебы поиграл в майнкрафт нежеле вот это всё
-    // __asm__ volatile ("ud2");
+    // Инициализация аппаратного таймера.
+    if (!pit_init(PIT_DEFAULT_HZ)) {
+        serial_print("[ERROR] PIT initialization failed\n");
+        hcf();
+    }
 
-    hcf();
+    serial_print("[OK] PIT initialized at 1000 Hz\n");
+
+    // Инициализация клавиатуры для проверки IRQ1.
+    keyboard_init();
+
+    serial_print("[OK] Keyboard initialized\n");
+
+    // Разрешаем аппаратные прерывания.
+    interrupts_enable();
+
+    serial_print("[OK] Interrupts enabled\n");
+    serial_print("[TEST] Starting PIT test\n");
+
+    char buffer[CONV_DEC_STR_MAX];
+
+    for (;;) {
+        sleep_ms(1000);
+
+        conv_u64_to_dec(
+            timer_get_ticks(),
+            buffer,
+            sizeof(buffer)
+        );
+
+        serial_print("[PIT] Ticks: ");
+        serial_print(buffer);
+        serial_print("\n");
+
+        // Проверяем, что IRQ1 продолжает работать.
+        while (keyboard_has_data()) {
+            int ch = keyboard_getchar();
+
+            if (ch >= 0 && ch <= 255) {
+                char key[2] = {(char)ch, '\0'};
+
+                serial_print("[KEYBOARD] ");
+                serial_print(key);
+                serial_print("\n");
+            }
+        }
+    }
 }
