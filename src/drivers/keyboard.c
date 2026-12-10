@@ -1,4 +1,5 @@
 #include "drivers/keyboard.h"
+#include "locator/service_locator.h"
 #include "idt/idt.h"
 #include "idt/pic.h"
 #include "arch/io.h"
@@ -264,4 +265,23 @@ int keyboard_getchar(void) {
     }
 
     return ch;
+}
+/* Экземпляр интерфейса, который увидят потребители через локатор */
+static const keyboard_service_t keyboard_service_impl = {
+    .has_data = keyboard_has_data,
+    .getchar  = keyboard_getchar,
+};
+
+void keyboard_init(void) {
+    /* сброс состояния */
+    head = tail = count = 0;
+    shift_pressed = caps_lock = ctrl_pressed = alt_pressed = false;
+    extended_scancode = false;
+
+    /* регистрируем обработчик IRQ1 и разрешаем линию */
+    irq_register(1, keyboard_irq_handler);
+    irq_enable(1);
+
+    /* публикуем сервис в локаторе */
+    locator_register(KEYBOARD_SERVICE_NAME, (void *)&keyboard_service_impl);
 }

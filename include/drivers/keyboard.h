@@ -7,6 +7,15 @@
 /* Размер кольцевого буфера (должен быть степенью двойки) */
 #define KEYBOARD_BUFFER_SIZE 256
 
+/* Интерфейс сервиса клавиатуры, доступный через локатор */
+typedef struct {
+    bool (*has_data)(void);
+    int  (*getchar)(void);
+} keyboard_service_t;
+
+/* Имя сервиса в реестре локатора */
+#define KEYBOARD_SERVICE_NAME "keyboard"
+
 /* Специальные коды клавиш (>0xFF, чтобы не пересекаться с ASCII) */
 enum {
     /* ASCII control codes */
