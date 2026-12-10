@@ -4,7 +4,9 @@
 #include "idt/pic.h"
 #include "lib/conv.h"
 
-static isr_handler_t irq_handlers[PIC_IRQ_COUNT];
+_Static_assert(IRQ_LINE_COUNT == PIC_IRQ_COUNT, "IRQ line count mismatch");
+
+static isr_handler_t irq_handlers[IRQ_LINE_COUNT];
 
 static void irq_print_unhandled(uint8_t irq) {
     char buf[CONV_DEC_STR_MAX];
@@ -19,7 +21,7 @@ static void irq_print_unhandled(uint8_t irq) {
 void irq_init(void) {
     interrupts_disable();
 
-    for (uint8_t irq = 0U; irq < PIC_IRQ_COUNT; ++irq) {
+    for (uint8_t irq = 0U; irq < IRQ_LINE_COUNT; ++irq) {
         irq_handlers[irq] = NULL;
         idt_register_handler((uint8_t)(PIC_MASTER_VECTOR + irq), irq_dispatch);
     }
@@ -28,7 +30,7 @@ void irq_init(void) {
 }
 
 bool irq_register(uint8_t irq, isr_handler_t handler) {
-    if (irq >= PIC_IRQ_COUNT) {
+    if (irq >= IRQ_LINE_COUNT) {
         return false;
     }
 
@@ -43,11 +45,24 @@ bool irq_register(uint8_t irq, isr_handler_t handler) {
 }
 
 bool irq_enable(uint8_t irq) {
+    if (irq >= IRQ_LINE_COUNT) {
+        return false;
+    }
     return pic_set_mask(irq, false);
 }
 
 bool irq_disable(uint8_t irq) {
+    if (irq >= IRQ_LINE_COUNT) {
+        return false;
+    }
     return pic_set_mask(irq, true);
+}
+
+bool irq_eoi(uint8_t irq) {
+    if (irq >= IRQ_LINE_COUNT) {
+        return false;
+    }
+    return pic_eoi(irq);
 }
 
 void irq_dispatch(interrupt_frame_t *frame) {
@@ -55,7 +70,7 @@ void irq_dispatch(interrupt_frame_t *frame) {
         return;
     }
 
-    if (frame->vector < PIC_MASTER_VECTOR || frame->vector >= (uint64_t)PIC_MASTER_VECTOR + PIC_IRQ_COUNT) {
+    if (frame->vector < PIC_MASTER_VECTOR || frame->vector >= (uint64_t)PIC_MASTER_VECTOR + IRQ_LINE_COUNT) {
         return;
     }
 

@@ -1,7 +1,6 @@
 #include "drivers/keyboard.h"
 #include "idt/idt.h"
 #include "idt/irq.h"
-#include "idt/pic.h"
 #include "arch/io.h"
 
 /* ---------- кольцевой буфер ---------- */
@@ -215,8 +214,7 @@ static void keyboard_irq_handler(interrupt_frame_t *frame) {
     /* передаём в буфер и обработку состояния */
     keyboard_push(scancode);
 
-    /* обязательно отправляем EOI в PIC */
-    pic_eoi(1);
+    (void)irq_eoi(1);
 }
 
 /* ---------- публичные функции ---------- */

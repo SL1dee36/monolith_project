@@ -13,7 +13,9 @@
 #include <stdint.h>
 
 #include "idt/idt.h"
-#include "idt/pic.h"
+
+/** @brief Количество линий IRQ, обслуживаемых IRQ-слоем. */
+#define IRQ_LINE_COUNT 16U
 
 /**
  * @brief Инициализация IRQ.
@@ -29,7 +31,7 @@ void irq_init(void);
 /**
  * @brief Регистрирует обработчик для линии IRQ.
  *
- * @param irq     Номер линии IRQ (0 - PIC_IRQ_COUNT - 1).
+ * @param irq     Номер линии IRQ (0 - IRQ_LINE_COUNT - 1).
  * @param handler Обработчик; NULL удаляет ранее зарегистрированный обработчик.
  *
  * @return true, если линия существует и обработчик записан; иначе false.
@@ -44,7 +46,7 @@ bool irq_register(uint8_t irq, isr_handler_t handler);
  *
  * Для IRQ8-IRQ15 каскадная линия IRQ2 размаскируется автоматически.
  *
- * @param irq Номер линии IRQ (0 - PIC_IRQ_COUNT - 1).
+ * @param irq Номер линии IRQ (0 - IRQ_LINE_COUNT - 1).
  * @return true, если линия существует и маска обновлена; иначе false.
  */
 bool irq_enable(uint8_t irq);
@@ -52,10 +54,18 @@ bool irq_enable(uint8_t irq);
 /**
  * @brief Маскирует линию IRQ.
  *
- * @param irq Номер линии IRQ (0 - PIC_IRQ_COUNT - 1).
+ * @param irq Номер линии IRQ (0 - IRQ_LINE_COUNT - 1).
  * @return true, если линия существует и маска обновлена; иначе false.
  */
 bool irq_disable(uint8_t irq);
+
+/**
+ * @brief Отправка EOI для линии IRQ.
+ *
+ * @param irq Номер линии IRQ (0 - IRQ_LINE_COUNT - 1).
+ * @return true, если EOI отправлен; иначе false.
+ */
+bool irq_eoi(uint8_t irq);
 
 /**
  * @brief Общий диспетчер аппаратных прерываний
