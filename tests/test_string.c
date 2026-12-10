@@ -22,6 +22,8 @@ static void test_kstrcmp(void) {
     assert(kstrcmp(NULL, NULL) == 0);
     assert(kstrcmp(NULL, "a") < 0);
     assert(kstrcmp("a", NULL) > 0);
+    /* Байты >= 0x80 сравниваются как unsigned */
+    assert(kstrcmp("\x80", "\x7F") > 0);
 }
 
 /* Итерация 7: kstrncmp */
@@ -31,6 +33,9 @@ static void test_kstrncmp(void) {
     assert(kstrncmp("a", "b", 0) == 0);
     assert(kstrncmp("ab", "abc", 5) < 0);
     assert(kstrncmp(NULL, "a", 2) < 0);
+    /* n больше длины строк: остановка на '\0' */
+    assert(kstrncmp("ab", "ab", 100) == 0);
+    assert(kstrncmp("\x80", "\x7F", 1) > 0);
 }
 
 /* Итерации 8-9: kmemset */
@@ -79,6 +84,10 @@ static void test_kmemmove(void) {
     /* Самоприсваивание и NULL */
     assert(kmemmove(buf2, buf2, 4) == buf2);
     assert(kmemmove(NULL, buf2, 4) == NULL);
+
+    /* Нулевая длина при перекрытии ничего не меняет */
+    assert(kmemmove(buf2 + 1, buf2, 0) == buf2 + 1);
+    assert(kmemcmp(buf2, "ababcd", 6) == 0);
 }
 
 /* Итерации 14-15: kmemcmp */
