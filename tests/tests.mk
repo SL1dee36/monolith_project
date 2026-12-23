@@ -27,6 +27,9 @@ endif
 # Зависимости host-тестов кучи.
 heap_SRC := src/mm/heap.c
 
+# Основной модуль VMM; дополнительные объекты подключаются при линковке.
+vmm_SRC := src/mm/vmm.c
+
 $(foreach t,$(C_TESTS) $(CPP_TESTS),$(eval $(t)_SRC ?= $(shell find src -name '$(t).c')))
 
 
@@ -129,4 +132,14 @@ $(TEST_BUILD)/obj/serial.o $(TEST_BUILD)/obj/test_serial.o: $(SERIAL_MOCKS)
 
 .PHONY: test-serial
 test-serial: $(TEST_BUILD)/test_serial
+	./$<
+
+# Host-режим VMM: подмена CR3 и invlpg.
+$(TEST_BUILD)/obj/vmm.o: TEST_CFLAGS += -DMONOLITH_HOST_TEST
+ifneq ($(filter vmm,$(CPP_TESTS)),)
+$(TEST_BUILD)/test_vmm: $(TEST_BUILD)/obj/conv.o $(TEST_BUILD)/obj/string.o
+endif
+
+.PHONY: test-vmm
+test-vmm: $(TEST_BUILD)/test_vmm
 	./$<

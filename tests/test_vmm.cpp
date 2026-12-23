@@ -1,0 +1,402 @@
+#include <gtest/gtest.h>
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+
+extern "C" {
+#include "idt/idt.h"
+#include "mm/memmap.h"
+#include "mm/pmm.h"
+#include "mm/vmm.h"
+}
+
+// Модель физической памяти: нулевой фрейм зарезервирован.
+#define MOCK_FRAME_COUNT 32U
+
+alignas(4096) static uint8_t mock_ram[(MOCK_FRAME_COUNT + 1U) * VMM_PAGE_SIZE];
+static bool mock_frame_used[MOCK_FRAME_COUNT];
+static uint64_t mock_free_frames = MOCK_FRAME_COUNT;
+static pmm_status_t mock_pmm_status = PMM_OK;
+static uint64_t mock_hhdm_offset = 0ULL;
+static uint64_t mock_cr3 = 0ULL;
+static uint64_t mock_cr3_writes = 0ULL;
+static uint64_t mock_invlpg_calls = 0ULL;
+static uint64_t mock_last_invlpg_addr = 0ULL;
+static uint64_t mock_alloc_limit = UINT64_MAX;
+static uint64_t mock_alloc_calls = 0ULL;
+static std::string serial_output;
+
+extern "C" uint64_t vmm_test_read_cr3(void);
+extern "C" void vmm_test_write_cr3(uint64_t val);
+extern "C" void vmm_test_invlpg(uint64_t virt_addr);
+
+extern "C" uint64_t vmm_test_read_cr3(void) {
+    return mock_cr3;
+}
+
+extern "C" void vmm_test_write_cr3(uint64_t val) {
+    mock_cr3 = val;
+    mock_cr3_writes++;
+}
+
+extern "C" void vmm_test_invlpg(uint64_t virt_addr) {
+    mock_invlpg_calls++;
+    mock_last_invlpg_addr = virt_addr;
+}
+
+extern "C" pmm_status_t pmm_get_status(void) {
+    return mock_pmm_status;
+}
+
+extern "C" uint64_t memmap_get_hhdm_offset(void) {
+    return mock_hhdm_offset;
+}
+
+extern "C" uint64_t pmm_alloc_frame(void) {
+    if (mock_pmm_status != PMM_OK || mock_free_frames == 0ULL ||
+        mock_alloc_calls >= mock_alloc_limit) {
+        return 0ULL;
+    }
+    for (uint64_t i = 0ULL; i < MOCK_FRAME_COUNT; i++) {
+        if (!mock_frame_used[i]) {
+            mock_frame_used[i] = true;
+            mock_free_frames--;
+            mock_alloc_calls++;
+            return (i + 1ULL) * VMM_PAGE_SIZE;
+        }
+    }
+    return 0ULL;
+}
+
+extern "C" bool pmm_free_frame(uint64_t phys_addr) {
+    if (phys_addr == 0ULL || (phys_addr % VMM_PAGE_SIZE) != 0ULL) {
+        return false;
+    }
+    uint64_t idx = (phys_addr / VMM_PAGE_SIZE) - 1ULL;
+    if (idx >= MOCK_FRAME_COUNT || !mock_frame_used[idx]) {
+        return false;
+    }
+    mock_frame_used[idx] = false;
+    mock_free_frames++;
+    return true;
+}
+
+extern "C" void serial_print(const char *str) {
+    serial_output += str;
+}
+
+static void setup_mock_env() {
+    serial_output.clear();
+    memset(mock_ram, 0, sizeof(mock_ram));
+    memset(mock_frame_used, 0, sizeof(mock_frame_used));
+    mock_free_frames = MOCK_FRAME_COUNT;
+    mock_pmm_status = PMM_OK;
+    mock_hhdm_offset = (uint64_t)(uintptr_t)mock_ram;
+    mock_alloc_limit = UINT64_MAX;
+    mock_alloc_calls = 0ULL;
+    mock_cr3_writes = 0ULL;
+    mock_invlpg_calls = 0ULL;
+    mock_last_invlpg_addr = 0ULL;
+
+    /* Выделяем первый фрейм под корневую PML4 ядра */
+    mock_cr3 = pmm_alloc_frame();
+    ASSERT_NE(mock_cr3, 0ULL);
+    mock_alloc_calls = 0ULL;
+}
+
+namespace {
+class VmmDeathTest : public ::testing::Test {
+protected:
+    void SetUp() override {
+        ::testing::FLAGS_gtest_death_test_style = "threadsafe";
+        setup_mock_env();
+    }
+};
+
+// Каждый сценарий выполняется в новом процессе: статическое состояние VMM не сбрасывается.
+// Ошибки GoogleTest преобразуются в ненулевой код завершения дочернего процесса.
+template <typename F>
+void RunIsolated(F scenario) {
+    scenario();
+    std::exit(::testing::Test::HasFailure() ? EXIT_FAILURE : EXIT_SUCCESS);
+}
+
+// Доступ к таблице в имитируемой физической памяти.
+uint64_t *Table(uint64_t phys) {
+    return reinterpret_cast<uint64_t *>(mock_ram + (phys & 0x000FFFFFFFFFF000ULL));
+}
+
+// Проверяем защиту публичных операций до инициализации.
+TEST_F(VmmDeathTest, PreInitGuards) {
+    ASSERT_EXIT((RunIsolated([&] {
+        ASSERT_TRUE(vmm_get_status() == VMM_NOT_INITIALIZED);
+        ASSERT_TRUE(vmm_get_kernel_space() == NULL);
+        ASSERT_TRUE(!vmm_map_page(NULL, 0x1000ULL, 0x2000ULL, VMM_PAGE_WRITE));
+        ASSERT_TRUE(!vmm_unmap_page(NULL, 0x1000ULL));
+
+        uint64_t phys = 0ULL;
+        ASSERT_TRUE(!vmm_virt_to_phys(NULL, 0x1000ULL, &phys, NULL));
+    })), ::testing::ExitedWithCode(0), "");
+}
+
+// Проверяем отображение, смещение внутри страницы и инвалидацию TLB.
+TEST_F(VmmDeathTest, MapUnmapTranslate) {
+    ASSERT_EXIT((RunIsolated([&] {
+        ASSERT_TRUE(vmm_init() == VMM_OK);
+        ASSERT_TRUE(vmm_init() == VMM_OK);
+        ASSERT_TRUE(vmm_get_status() == VMM_OK);
+
+        vmm_space_t *kspace = vmm_get_kernel_space();
+        ASSERT_TRUE(kspace != NULL);
+        ASSERT_TRUE(kspace->pml4_phys == mock_cr3);
+
+        uint64_t virt = 0xFFFF800000400000ULL;
+        uint64_t phys = 0x0000000000123000ULL;
+        uint64_t flags = VMM_PAGE_WRITE | VMM_PAGE_NX;
+
+        ASSERT_TRUE(vmm_map_page(kspace, virt, phys, flags));
+        ASSERT_TRUE(mock_invlpg_calls == 1ULL);
+        ASSERT_TRUE(mock_last_invlpg_addr == virt);
+
+        /* Трансляция с невыровненным смещением внутри 4 KiB страницы */
+        uint64_t out_phys = 0ULL;
+        uint64_t out_flags = 0ULL;
+        ASSERT_TRUE(vmm_virt_to_phys(kspace, virt + 0x2A8ULL, &out_phys, &out_flags));
+        ASSERT_TRUE(out_phys == phys + 0x2A8ULL);
+        ASSERT_TRUE((out_flags & (VMM_PAGE_PRESENT | VMM_PAGE_WRITE | VMM_PAGE_NX)) ==
+               (VMM_PAGE_PRESENT | VMM_PAGE_WRITE | VMM_PAGE_NX));
+
+        /* Снятие отображения и проверка TLB + отсутствия трансляции */
+        ASSERT_TRUE(vmm_unmap_page(kspace, virt));
+        ASSERT_TRUE(mock_invlpg_calls == 2ULL);
+        ASSERT_TRUE(mock_last_invlpg_addr == virt);
+        ASSERT_TRUE(!vmm_virt_to_phys(kspace, virt, &out_phys, &out_flags));
+        ASSERT_TRUE(!vmm_unmap_page(kspace, virt));
+    })), ::testing::ExitedWithCode(0), "");
+}
+
+// Отклоняем некорректные адреса и проверяем перезапись CR3.
+TEST_F(VmmDeathTest, ValidationAndTlbFlush) {
+    ASSERT_EXIT((RunIsolated([&] {
+        ASSERT_EQ(vmm_init(), VMM_OK);
+        /* Неканонические и невыровненные адреса отклоняются */
+        ASSERT_TRUE(!vmm_map_page(NULL, 0x0000800000000000ULL, 0x1000ULL, VMM_PAGE_WRITE));
+        ASSERT_TRUE(!vmm_map_page(NULL, 0xFFFF7FFF00000000ULL, 0x1000ULL, VMM_PAGE_WRITE));
+        ASSERT_TRUE(!vmm_map_page(NULL, 0x1234ULL, 0x1000ULL, VMM_PAGE_WRITE));
+        ASSERT_TRUE(!vmm_map_page(NULL, 0x2000ULL, 0x1001ULL, VMM_PAGE_WRITE));
+        ASSERT_TRUE(!vmm_unmap_page(NULL, 0x0000800000000000ULL));
+        ASSERT_TRUE(!vmm_unmap_page(NULL, 0x1234ULL));
+
+        uint64_t phys = 0ULL;
+        ASSERT_TRUE(!vmm_virt_to_phys(NULL, 0x0000800000000000ULL, &phys, NULL));
+
+        uint64_t before_writes = mock_cr3_writes;
+        vmm_flush_tlb();
+        ASSERT_TRUE(mock_cr3_writes == before_writes + 1ULL);
+    })), ::testing::ExitedWithCode(0), "");
+}
+
+// Проверяем откат выделения и работу неактивного пространства.
+TEST_F(VmmDeathTest, RollbackAndInactiveSpace) {
+    ASSERT_EXIT((RunIsolated([&] {
+        ASSERT_EQ(vmm_init(), VMM_OK);
+        uint64_t free_before = mock_free_frames;
+
+        /* Разрешаем выделить только 2 таблицы (PDPT и PD), на 3-й (PT) имитируем OOM */
+        mock_alloc_calls = 0ULL;
+        mock_alloc_limit = 2ULL;
+        ASSERT_TRUE(!vmm_map_page(NULL, 0x0000400000000000ULL, 0x5000ULL, VMM_PAGE_WRITE));
+        ASSERT_TRUE(mock_free_frames == free_before); /* Ни один фрейм не утёк */
+        mock_alloc_limit = UINT64_MAX;
+
+        /* Неактивное адресное пространство не вызывает invlpg */
+        uint64_t other_pml4 = pmm_alloc_frame();
+        ASSERT_TRUE(other_pml4 != 0ULL);
+        memset((void *)(uintptr_t)(mock_hhdm_offset + other_pml4), 0, VMM_PAGE_SIZE);
+        vmm_space_t other_space{other_pml4};
+
+        uint64_t invlpg_before = mock_invlpg_calls;
+        uint64_t other_free_before = mock_free_frames;
+        ASSERT_TRUE(vmm_map_page(&other_space, 0x400000ULL, 0x9000ULL, VMM_PAGE_USER | VMM_PAGE_WRITE));
+        ASSERT_TRUE(mock_invlpg_calls == invlpg_before);
+        ASSERT_TRUE(mock_free_frames == other_free_before - 3ULL);
+
+        uint64_t out_phys = 0ULL;
+        uint64_t out_flags = 0ULL;
+        ASSERT_TRUE(vmm_virt_to_phys(&other_space, 0x400000ULL, &out_phys, &out_flags));
+        ASSERT_TRUE(out_phys == 0x9000ULL);
+        ASSERT_TRUE((out_flags & VMM_PAGE_USER) != 0ULL);
+
+        ASSERT_TRUE(vmm_unmap_page(&other_space, 0x400000ULL));
+        ASSERT_TRUE(mock_invlpg_calls == invlpg_before);
+        ASSERT_TRUE(mock_free_frames == other_free_before); /* Пустые PT/PD/PDPT свернулись обратно в PMM */
+    })), ::testing::ExitedWithCode(0), "");
+}
+
+// Ошибка PMM сохраняется при повторной инициализации.
+TEST_F(VmmDeathTest, PmmNotReady) {
+    ASSERT_EXIT((RunIsolated([&] {
+        mock_pmm_status = PMM_NOT_INITIALIZED;
+        EXPECT_EQ(vmm_init(), VMM_ERR_PMM_NOT_READY);
+        mock_pmm_status = PMM_OK;
+        EXPECT_EQ(vmm_init(), VMM_ERR_PMM_NOT_READY);
+        EXPECT_EQ(vmm_get_kernel_space(), nullptr);
+    })), ::testing::ExitedWithCode(0), "");
+}
+
+// Нулевое смещение HHDM отклоняется.
+TEST_F(VmmDeathTest, MissingHhdm) {
+    ASSERT_EXIT((RunIsolated([&] {
+        mock_hhdm_offset = 0;
+        EXPECT_EQ(vmm_init(), VMM_ERR_NO_HHDM);
+    })), ::testing::ExitedWithCode(0), "");
+}
+
+// CR3 без физического адреса PML4 отклоняется.
+TEST_F(VmmDeathTest, InvalidCr3) {
+    ASSERT_EXIT((RunIsolated([&] {
+        mock_cr3 = 0x123;
+        EXPECT_EQ(vmm_init(), VMM_ERR_INVALID_CR3);
+    })), ::testing::ExitedWithCode(0), "");
+}
+
+// Младшие биты CR3 не входят в адрес PML4.
+TEST_F(VmmDeathTest, Cr3FlagsMasked) {
+    ASSERT_EXIT((RunIsolated([&] {
+        const auto root = mock_cr3;
+        mock_cr3 |= 0x18;
+        ASSERT_EQ(vmm_init(), VMM_OK);
+        ASSERT_NE(vmm_get_kernel_space(), nullptr);
+        EXPECT_EQ(vmm_get_kernel_space()->pml4_phys, root);
+    })), ::testing::ExitedWithCode(0), "");
+}
+
+// Отказ на каждом уровне не оставляет выделенных таблиц.
+TEST_F(VmmDeathTest, AllocationFailures) {
+    ASSERT_EXIT((RunIsolated([&] {
+        ASSERT_EQ(vmm_init(), VMM_OK);
+        const auto free_before = mock_free_frames;
+        for (uint64_t limit = 0; limit < 3; ++limit) {
+            mock_alloc_calls = 0;
+            mock_alloc_limit = limit;
+            EXPECT_FALSE(vmm_map_page(nullptr, 0x400000, 0x9000, VMM_PAGE_WRITE));
+            EXPECT_EQ(mock_free_frames, free_before);
+            EXPECT_EQ(Table(mock_cr3)[0], 0U);
+            EXPECT_EQ(mock_invlpg_calls, 0U);
+        }
+    })), ::testing::ExitedWithCode(0), "");
+}
+
+// Соседние страницы используют общие таблицы до последнего unmap.
+TEST_F(VmmDeathTest, SharedTables) {
+    ASSERT_EXIT((RunIsolated([&] {
+        ASSERT_EQ(vmm_init(), VMM_OK);
+        const auto free_before = mock_free_frames;
+        ASSERT_TRUE(vmm_map_page(nullptr, 0x400000, 0x9000, 0));
+        ASSERT_TRUE(vmm_map_page(nullptr, 0x401000, 0xA000, 0));
+        EXPECT_EQ(mock_free_frames, free_before - 3);
+        ASSERT_TRUE(vmm_unmap_page(nullptr, 0x400000));
+        EXPECT_EQ(mock_free_frames, free_before - 3);
+        uint64_t phys = 0;
+        ASSERT_TRUE(vmm_virt_to_phys(nullptr, 0x401000, &phys, nullptr));
+        EXPECT_EQ(phys, 0xA000U);
+        ASSERT_TRUE(vmm_unmap_page(nullptr, 0x401000));
+        EXPECT_EQ(mock_free_frames, free_before);
+    })), ::testing::ExitedWithCode(0), "");
+}
+
+// Повторное отображение заменяет физический адрес без новых таблиц.
+TEST_F(VmmDeathTest, Remap) {
+    ASSERT_EXIT((RunIsolated([&] {
+        ASSERT_EQ(vmm_init(), VMM_OK);
+        ASSERT_TRUE(vmm_map_page(nullptr, 0x400000, 0x9000, VMM_PAGE_WRITE));
+        const auto free_before = mock_free_frames;
+        ASSERT_TRUE(vmm_map_page(nullptr, 0x400000, 0xA000, VMM_PAGE_NX));
+        uint64_t phys = 0, flags = 0;
+        ASSERT_TRUE(vmm_virt_to_phys(nullptr, 0x400FFF, &phys, &flags));
+        EXPECT_EQ(phys, 0xAFFFU);
+        EXPECT_EQ(flags, VMM_PAGE_PRESENT | VMM_PAGE_NX);
+        EXPECT_EQ(mock_free_frames, free_before);
+        EXPECT_EQ(mock_invlpg_calls, 2U);
+    })), ::testing::ExitedWithCode(0), "");
+}
+
+// Оба выходных указателя трансляции могут быть нулевыми.
+TEST_F(VmmDeathTest, OptionalOutputs) {
+    ASSERT_EXIT((RunIsolated([&] {
+        ASSERT_EQ(vmm_init(), VMM_OK);
+        ASSERT_TRUE(vmm_map_page(nullptr, 0x400000, 0x9000, 0));
+        EXPECT_TRUE(vmm_virt_to_phys(nullptr, 0x400000, nullptr, nullptr));
+        EXPECT_FALSE(vmm_virt_to_phys(nullptr, 0x401000, nullptr, nullptr));
+    })), ::testing::ExitedWithCode(0), "");
+}
+
+// Трансляция существующих страниц 1 GiB и 2 MiB.
+TEST_F(VmmDeathTest, HugePages) {
+    ASSERT_EXIT((RunIsolated([&] {
+        ASSERT_EQ(vmm_init(), VMM_OK);
+        const auto pdpt = pmm_alloc_frame();
+        const auto pd = pmm_alloc_frame();
+        ASSERT_NE(pdpt, 0U);
+        ASSERT_NE(pd, 0U);
+        Table(mock_cr3)[0] = pdpt | VMM_PAGE_PRESENT;
+        Table(pdpt)[1] = 0x80000000ULL | VMM_PAGE_PRESENT | VMM_PAGE_HUGE;
+        Table(pdpt)[0] = pd | VMM_PAGE_PRESENT;
+        Table(pd)[1] = 0x600000ULL | VMM_PAGE_PRESENT | VMM_PAGE_HUGE;
+        uint64_t phys = 0, flags = 0;
+        ASSERT_TRUE(vmm_virt_to_phys(nullptr, 0x40001234, &phys, &flags));
+        EXPECT_EQ(phys, 0x80001234U);
+        EXPECT_EQ(flags, VMM_PAGE_PRESENT | VMM_PAGE_HUGE);
+        ASSERT_TRUE(vmm_virt_to_phys(nullptr, 0x201234, &phys, &flags));
+        EXPECT_EQ(phys, 0x601234U);
+        EXPECT_FALSE(vmm_map_page(nullptr, 0x200000, 0x9000, 0));
+        EXPECT_FALSE(vmm_unmap_page(nullptr, 0x40000000));
+    })), ::testing::ExitedWithCode(0), "");
+}
+
+// Флаг USER распространяется на все промежуточные таблицы.
+TEST_F(VmmDeathTest, UserFlags) {
+    ASSERT_EXIT((RunIsolated([&] {
+        ASSERT_EQ(vmm_init(), VMM_OK);
+        ASSERT_TRUE(vmm_map_page(nullptr, 0x400000, 0x9000, VMM_PAGE_USER));
+        const auto e4 = Table(mock_cr3)[0];
+        const auto e3 = Table(e4)[0];
+        const auto e2 = Table(e3)[2];
+        EXPECT_NE(e4 & VMM_PAGE_USER, 0U);
+        EXPECT_NE(e3 & VMM_PAGE_USER, 0U);
+        EXPECT_NE(e2 & VMM_PAGE_USER, 0U);
+        EXPECT_NE(Table(e2)[0] & VMM_PAGE_USER, 0U);
+    })), ::testing::ExitedWithCode(0), "");
+}
+
+// Физический адрес за пределами 52 бит отклоняется.
+TEST_F(VmmDeathTest, InvalidPhysicalAddress) {
+    ASSERT_EXIT((RunIsolated([&] {
+        ASSERT_EQ(vmm_init(), VMM_OK);
+        EXPECT_FALSE(vmm_map_page(nullptr, 0x400000, 1ULL << 52, 0));
+    })), ::testing::ExitedWithCode(0), "");
+}
+
+// Проверяем диагностический вывод до и после инициализации.
+TEST_F(VmmDeathTest, Summary) {
+    ASSERT_EXIT((RunIsolated([&] {
+        vmm_print_summary();
+        EXPECT_NE(serial_output.find("[WARN] VMM:"), std::string::npos);
+        ASSERT_EQ(vmm_init(), VMM_OK);
+        serial_output.clear();
+        vmm_print_summary();
+        EXPECT_NE(serial_output.find("[OK] VMM: pml4="), std::string::npos);
+    })), ::testing::ExitedWithCode(0), "");
+}
+
+// Прямой вызов invlpg передаёт адрес в mock.
+TEST_F(VmmDeathTest, DirectInvalidation) {
+    ASSERT_EXIT((RunIsolated([&] {
+        vmm_invlpg(0x12345000);
+        EXPECT_EQ(mock_invlpg_calls, 1U);
+        EXPECT_EQ(mock_last_invlpg_addr, 0x12345000U);
+    })), ::testing::ExitedWithCode(0), "");
+}
+
+} // namespace
