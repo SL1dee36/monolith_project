@@ -1,13 +1,33 @@
+#ifndef MONOLITH_DEVICES_RDTSC_H
+#define MONOLITH_DEVICES_RDTSC_H
+
+#include <stdbool.h>
 #include <stdint.h>
 
 /**
- * @brief
- *  Функция возращает число такта процессора с регистров EDX:EAX в виде 64битного числа
+ * @brief Читает текущее значение Time Stamp Counter.
  *
- * @param void
- *
- * @return
- *  Число тактов процессора
+ * @return 64-битное значение TSC.
  */
-inline uint64_t rdtsc(void);
+uint64_t rdtsc(void);
+
+/**
+ * @brief Проверяет поддержку инструкции RDTSCP.
+ */
+bool rdtscp_is_supported(void);
+
+/**
+ * @brief Читает TSC и значение IA32_TSC_AUX.
+ *
+ * @param aux Указатель для сохранения TSC_AUX
+ *            или NULL.
+ *
+ * @return 64-битное значение TSC.
+ *
+ * @note Перед использованием необходимо проверить
+ *       поддержку RDTSCP.
+ */
+uint64_t rdtscp(uint32_t *aux);
+
+#endif /* MONOLITH_DEVICES_RDTSC_H */
 
