@@ -10,27 +10,42 @@
 /** @name Флаги записей таблиц страниц x86_64 (PTE / PDE / PDPTE / PML4E)
  * @{
  */
-#define VMM_PAGE_PRESENT (1ULL << 0) /**< Страница присутствует в физической памяти. */
-#define VMM_PAGE_WRITE (1ULL << 1) /**< Разрешена запись в страницу. */
-#define VMM_PAGE_USER (1ULL << 2)  /**< Разрешён доступ из Ring 3 (user-space). */
-#define VMM_PAGE_WRITE_THROUGH (1ULL << 3) /**< Режим сквозной записи (PWT). */
-#define VMM_PAGE_CACHE_DISABLE (1ULL << 4) /**< Запрет кэширования страницы (PCD, для MMIO). */
-#define VMM_PAGE_ACCESSED (1ULL << 5) /**< Устанавливается CPU при обращении. */
-#define VMM_PAGE_DIRTY (1ULL << 6) /**< Устанавливается CPU при записи. */
-#define VMM_PAGE_HUGE (1ULL << 7) /**< Большая страница (PS: 2 MiB в PD или 1 GiB в PDPT). */
-#define VMM_PAGE_GLOBAL (1ULL << 8) /**< Глобальная страница (не сбрасывается через CR3). */
-#define VMM_PAGE_NX (1ULL << 63) /**< Запрет исполнения кода (No-Execute, требует EFER.NXE). */
+/** @brief Страница присутствует в физической памяти. */
+#define VMM_PAGE_PRESENT (1ULL << 0)
+/** @brief Разрешена запись в страницу. */
+#define VMM_PAGE_WRITE (1ULL << 1)
+/** @brief Разрешён доступ из Ring 3 (user-space). */
+#define VMM_PAGE_USER (1ULL << 2)
+/** @brief Режим сквозной записи (PWT). */
+#define VMM_PAGE_WRITE_THROUGH (1ULL << 3)
+/** @brief Запрет кэширования страницы (PCD, для MMIO). */
+#define VMM_PAGE_CACHE_DISABLE (1ULL << 4)
+/** @brief Устанавливается CPU при обращении. */
+#define VMM_PAGE_ACCESSED (1ULL << 5)
+/** @brief Устанавливается CPU при записи. */
+#define VMM_PAGE_DIRTY (1ULL << 6)
+/** @brief Большая страница (PS: 2 MiB в PD или 1 GiB в PDPT). */
+#define VMM_PAGE_HUGE (1ULL << 7)
+/** @brief Глобальная страница (не сбрасывается через CR3). */
+#define VMM_PAGE_GLOBAL (1ULL << 8)
+/** @brief Запрет исполнения кода (No-Execute, требует EFER.NXE). */
+#define VMM_PAGE_NX (1ULL << 63)
 /** @} */
 
 /**
  * @brief Статус инициализации менеджера виртуальной памяти (VMM).
  */
 typedef enum {
-    VMM_OK = 0, /**< VMM успешно инициализирован и готов к работе. */
-    VMM_NOT_INITIALIZED, /**< Инициализация VMM ещё не выполнялась. */
-    VMM_ERR_PMM_NOT_READY, /**< Физический менеджер памяти (PMM) не инициализирован. */
-    VMM_ERR_NO_HHDM, /**< Недоступно смещение HHDM из карты памяти. */
-    VMM_ERR_INVALID_CR3 /**< Регистр CR3 содержит некорректный физический адрес PML4. */
+    /** VMM успешно инициализирован и готов к работе. */
+    VMM_OK = 0,
+    /** Инициализация VMM ещё не выполнялась. */
+    VMM_NOT_INITIALIZED,
+    /** Физический менеджер памяти (PMM) не инициализирован. */
+    VMM_ERR_PMM_NOT_READY,
+    /** Недоступно смещение HHDM из карты памяти. */
+    VMM_ERR_NO_HHDM,
+    /** Регистр CR3 содержит некорректный физический адрес PML4. */
+    VMM_ERR_INVALID_CR3
 } vmm_status_t;
 
 /**
