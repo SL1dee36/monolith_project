@@ -65,11 +65,11 @@ void kernel_panic(const char *message, const interrupt_frame_t *frame) __attribu
 void serial_print(const char *str);
 
 static inline void interrupts_enable(void) {
-    __asm__ volatile("sti");
+    __asm__ volatile("sti" ::: "memory");
 }
 
 static inline void interrupts_disable(void) {
-    __asm__ volatile("cli");
+    __asm__ volatile("cli" ::: "memory");
 }
 
 static inline bool interrupts_are_enabled(void) {
