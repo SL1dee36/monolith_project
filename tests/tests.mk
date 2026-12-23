@@ -1,25 +1,59 @@
-# Host unit tests. Add "include tests/tests.mk" at the END of the root Makefile,
-# otherwise "test" becomes the default goal.
+# Host unit tests: make test
+HOSTCC  ?= cc
+HOSTCXX ?= c++
+TEST_BUILD := build/tests
 
-HOSTCC      ?= cc
-TEST_BUILD  := build/tests
-TEST_CFLAGS := -std=gnu11 -Wall -Wextra -Werror -g -O1 -fno-builtin \
-               -fsanitize=address,undefined -fno-sanitize-recover=all -Iinclude
+# Общие флаги для C и C++ и проверки памяти.
+TEST_SANFLAGS := -fsanitize=address,undefined -fno-sanitize-recover=all
+TEST_COMMON := -Wall -Wextra -Werror -g -O1 -fno-builtin -Iinclude $(TEST_SANFLAGS)
+TEST_CFLAGS := -std=gnu11 $(TEST_COMMON)
+TEST_CXXFLAGS := -std=c++17 $(TEST_COMMON) -pthread
 
-# New module: add its name here, a <name>_SRC line and tests/test_<name>.c
-TESTS      := string conv idt
-string_SRC := $(shell find src -name string.c)
-conv_SRC   := $(shell find src -name conv.c -o -name string.c)
-idt_SRC    := $(shell find src -name idt.c)
+# GoogleTest: при необходимости переопределить пути и библиотеки.
+GTEST_CFLAGS ?= $(shell pkg-config --cflags gtest_main 2>/dev/null)
+GTEST_LIBS ?= $(shell pkg-config --libs gtest_main 2>/dev/null || echo '-lgtest_main -lgtest -pthread')
 
-TEST_BINS := $(TESTS:%=$(TEST_BUILD)/test_%)
+# Обычные C-тесты и тесты GoogleTest.
+C_TESTS := idt
+CPP_TESTS := conv string
+string_SRC := src/lib/string.c
+idt_SRC := $(shell find src -name idt.c)
+conv_SRC := src/lib/conv.c
+
+TEST_BINS := $(addprefix $(TEST_BUILD)/test_,$(C_TESTS) $(CPP_TESTS))
 TEST_HDRS := $(shell find include -name '*.h')
+CPP_LIB_OBJS := $(addprefix $(TEST_BUILD)/obj/,$(addsuffix .o,$(CPP_TESTS)))
+CPP_TEST_OBJS := $(addprefix $(TEST_BUILD)/obj/test_,$(addsuffix .o,$(CPP_TESTS)))
 
-.PHONY: test
+.PHONY: test test-conv test-string
+# Запуск всех тестов; остановка при первой ошибке.
 test: $(TEST_BINS)
 	@set -e; for t in $^; do echo "==> $$t"; ./$$t; done
 
+# Запуск отдельных наборов GoogleTest.
+test-conv: $(TEST_BUILD)/test_conv
+	./$<
+
+test-string: $(TEST_BUILD)/test_string
+	./$<
+
+# Существующие C-тесты собираются по прежней схеме.
 .SECONDEXPANSION:
-$(TEST_BUILD)/test_%: tests/test_%.c $$($$*_SRC) $(TEST_HDRS)
+$(addprefix $(TEST_BUILD)/test_,$(C_TESTS)): $(TEST_BUILD)/test_%: tests/test_%.c $$($$*_SRC) $(TEST_HDRS)
 	@mkdir -p $(@D)
 	$(HOSTCC) $(TEST_CFLAGS) $(filter %.c,$^) -o $@
+
+# Реализации библиотек компилируются как C.
+$(CPP_LIB_OBJS): $(TEST_BUILD)/obj/%.o: $$($$*_SRC) $(TEST_HDRS)
+	@mkdir -p $(@D)
+	$(HOSTCC) $(TEST_CFLAGS) -c $< -o $@
+
+# Тесты GoogleTest компилируются как C++.
+$(CPP_TEST_OBJS): $(TEST_BUILD)/obj/test_%.o: tests/test_%.cpp $(TEST_HDRS)
+	@mkdir -p $(@D)
+	$(HOSTCXX) $(TEST_CXXFLAGS) $(GTEST_CFLAGS) -c $< -o $@
+
+# Линковка через C++ с GoogleTest и санитайзерами.
+$(addprefix $(TEST_BUILD)/test_,$(CPP_TESTS)): $(TEST_BUILD)/test_%: $(TEST_BUILD)/obj/test_%.o $(TEST_BUILD)/obj/%.o
+	@mkdir -p $(@D)
+	$(HOSTCXX) $(TEST_SANFLAGS) $^ $(GTEST_LIBS) -pthread -o $@
