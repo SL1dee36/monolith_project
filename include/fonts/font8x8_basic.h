@@ -1,5 +1,5 @@
-#ifndef MONOLITH_
-#define MONOLITH_
+#ifndef MONOLITH_FONTS_FONT8X8_BASIC_H
+#define MONOLITH_FONTS_FONT8X8_BASIC_H
 
 /**
  * 8x8 monochrome bitmap fonts for rendering
@@ -155,4 +155,4 @@ static const unsigned char font8x8_basic[128][8] = {
     {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}  // U+007F
 };
 
-#endif
+#endif /* MONOLITH_FONTS_FONT8X8_BASIC_H */
