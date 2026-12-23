@@ -8,6 +8,7 @@
 extern "C" {
 #include "devices/kprintf.h"
 #include "devices/serial.h"
+#include "drivers/terminal.h"
 }
 
 namespace {
@@ -15,6 +16,10 @@ namespace {
 std::string output;
 std::vector<uint16_t> ports;
 serial_status_t tx_status;
+
+// Состояние графического терминала и принятые им символы независимы от UART.
+bool terminal_ready;
+std::string terminal_output;
 
 // Атрибут format(printf) проверяет стандартный printf, а не диалект ядра.
 // Для намеренно некорректных форматов используем указатель без этого атрибута.
@@ -27,9 +32,15 @@ protected:
         output.clear();
         ports.clear();
         tx_status = SIO_OK;
+        // Старые сценарии проверяют UART при выключенном графическом выводе.
+        terminal_ready = false;
+        terminal_output.clear();
     }
 
     void TearDown() override {
+        if (!terminal_ready) {
+            EXPECT_TRUE(terminal_output.empty());
+        }
         // Каждый байт, в том числе добавленный CR, должен идти только в COM1.
         EXPECT_EQ(output.size(), ports.size());
         for (auto port : ports) {
@@ -39,14 +50,59 @@ protected:
 };
 } // namespace
 
-// Подменяем только границу UART: реальный serial.c и инструкции I/O не нужны.
+// Подменяем границу UART: реальный serial.c и инструкции I/O не нужны.
 extern "C" serial_status_t serial_putc(uint16_t port, char c) {
     ports.push_back(port);
     output.push_back(c);
     return tx_status;
 }
 
+// Подменяем публичный API терминала, не подключая framebuffer и драйвер.
+extern "C" bool terminal_is_initialized(void) {
+    return terminal_ready;
+}
+
+// Сохраняем исходный символ: преобразование LF в CRLF выполняется только для UART.
+extern "C" void terminal_putc(char c) {
+    terminal_output.push_back(c);
+}
+
 namespace {
+TEST_F(KprintfTest, TerminalNotInitialized) {
+    kprintf("A\n%d", 7);
+    EXPECT_EQ("A\r\n7", output);
+    EXPECT_TRUE(terminal_output.empty());
+}
+
+TEST_F(KprintfTest, TerminalReceivesOriginalBytes) {
+    terminal_ready = true;
+    // В графический терминал передаётся LF без дополнительного CR.
+    kputc('A');
+    kputc('\n');
+    kputc('\0');
+    kputc('\r');
+    EXPECT_EQ(std::string("A\r\n\0\r", 5), output);
+    EXPECT_EQ(std::string("A\n\0\r", 4), terminal_output);
+}
+
+TEST_F(KprintfTest, TerminalFormattedOutput) {
+    terminal_ready = true;
+    // Оба канала получают результат одного форматирования, включая отступы.
+    kprint("start\n");
+    kprintf("%05d:%s:%%\n", -42, "ok");
+    EXPECT_EQ("start\r\n-0042:ok:%\r\n", output);
+    EXPECT_EQ("start\n-0042:ok:%\n", terminal_output);
+}
+
+TEST_F(KprintfTest, TerminalOutputDespiteSerialFailure) {
+    terminal_ready = true;
+    tx_status = SIO_WRITETIMEOUT;
+    // Ошибка UART не должна препятствовать выводу в графический терминал.
+    kprintf("A\n%d", 7);
+    EXPECT_EQ("A\r\n7", output);
+    EXPECT_EQ("A\n7", terminal_output);
+}
+
 TEST_F(KprintfTest, PutcBinaryBytes) {
     // NUL не является терминатором при непосредственном выводе символа.
     kputc('A');
