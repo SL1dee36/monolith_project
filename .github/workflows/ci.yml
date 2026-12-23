@@ -83,7 +83,7 @@ jobs:
           echo "$CHANGED_FILES"
           echo "$CHANGED_FILES" | xargs clang-format --dry-run --Werror
 
-  host-tests:
+    host-tests:
     name: Host Unit Tests
     runs-on: ubuntu-latest
 
@@ -101,11 +101,14 @@ jobs:
           pkg-config --modversion gtest
           pkg-config --cflags --libs gtest_main
 
-      - name: Run host tests (warnings are errors)
+      - name: Run host tests with Werror, ASan and UBSan
         shell: bash
+        env:
+          ASAN_OPTIONS: halt_on_error=1:detect_leaks=1
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
         run: |
-          set -o pipefail
-          make test 2>&1 | tee test.log
+          set -euo pipefail
+          make -B test 2>&1 | tee test.log
           if grep -Ei 'warning *:' test.log; then
             echo "::error::Host tests produced warnings"
             exit 1

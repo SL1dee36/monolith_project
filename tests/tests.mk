@@ -14,13 +14,18 @@ GTEST_CFLAGS ?= $(shell pkg-config --cflags gtest_main 2>/dev/null)
 GTEST_LIBS ?= $(shell pkg-config --libs gtest_main 2>/dev/null || echo '-lgtest_main -lgtest -pthread')
 
 # Обычные C-тесты и тесты GoogleTest.
-C_TESTS := idt
-CPP_TESTS := conv string memmap pmm
-string_SRC := src/lib/string.c
-idt_SRC := $(shell find src -name idt.c)
-conv_SRC := src/lib/conv.c
-memmap_SRC := src/mm/memmap.c
-pmm_SRC := src/mm/pmm.c
+C_TESTS := $(patsubst tests/test_%.c,%,$(wildcard tests/test_*.c))
+CPP_TESTS := $(patsubst tests/test_%.cpp,%,$(wildcard tests/test_*.cpp))
+
+# Не допускаем конфликтов имён и пустого набора тестов.
+ifneq ($(filter $(C_TESTS),$(CPP_TESTS)),)
+$(error Duplicate C/C++ test names: $(filter $(C_TESTS),$(CPP_TESTS)))
+endif
+
+# По умолчанию связываем тест с одноимённым модулем ядра.
+# Для модулей с дополнительными зависимостями задайте name_SRC явно.
+$(foreach t,$(C_TESTS) $(CPP_TESTS),$(eval $(t)_SRC ?= $(shell find src -name '$(t).c')))
+
 
 # Заголовок Limine нужен только host-тестам memmap.
 TEST_LIMINE_DIR ?= external/limine
@@ -35,6 +40,7 @@ CPP_TEST_OBJS := $(addprefix $(TEST_BUILD)/obj/test_,$(addsuffix .o,$(CPP_TESTS)
 .PHONY: test test-conv test-string
 # Запуск всех тестов; остановка при первой ошибке.
 test: $(TEST_BINS)
+	@test -n "$(strip $(TEST_BINS))" || { echo "No host tests found"; exit 1; }
 	@set -e; for t in $^; do echo "==> $$t"; ./$$t; done
 
 # Запуск отдельных наборов GoogleTest.
@@ -71,15 +77,19 @@ $(TEST_LIMINE_HEADER):
 
 $(TEST_BUILD)/obj/memmap.o: TEST_CFLAGS += -I$(TEST_LIMINE_DIR)
 $(TEST_BUILD)/obj/test_memmap.o: TEST_CXXFLAGS += -I$(TEST_LIMINE_DIR)
-$(TEST_BUILD)/obj/memmap.o $(TEST_BUILD)/obj/test_memmap.o: $(TEST_LIMINE_HEADER)
+$(TEST_BUILD)/obj/memmap.o $(TEST_BUILD)/obj/test_memmap.o: | $(TEST_LIMINE_HEADER)
+ifneq ($(filter memmap,$(CPP_TESTS)),)
 $(TEST_BUILD)/test_memmap: $(TEST_BUILD)/obj/conv.o
+endif
 
 .PHONY: test-memmap
 test-memmap: $(TEST_BUILD)/test_memmap
 	./$<
 
 # PMM использует настоящие библиотеки, memmap подменяется в test_pmm.cpp.
+ifneq ($(filter pmm,$(CPP_TESTS)),)
 $(TEST_BUILD)/test_pmm: $(TEST_BUILD)/obj/conv.o $(TEST_BUILD)/obj/string.o
+endif
 
 .PHONY: test-pmm
 test-pmm: $(TEST_BUILD)/test_pmm
