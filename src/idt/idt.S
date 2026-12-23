@@ -75,8 +75,20 @@ isr_common_stub:
     push %rax
 
     cld
-    mov %rsp, %rdi
+
+    /* Передаём указатель на interrupt_frame_t. */
+    movq %rsp, %rdi
+
+    /* Сохраняем исходную вершину стека. */
+    movq %rsp, %rbx
+
+    /* Выравнивание согласно System V AMD64 ABI. */
+    andq $-16, %rsp
+
     call isr_handler
+
+    /* Возвращаемся к сохранённому кадру. */
+    movq %rbx, %rsp
 
     pop %rax
     pop %rbx
