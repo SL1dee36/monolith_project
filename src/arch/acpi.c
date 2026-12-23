@@ -107,8 +107,7 @@ static const acpi_sdt_header_t *acpi_find_table_in_root(const acpi_sdt_header_t 
         return NULL;
     }
 
-    const size_t entries_count =
-        ((size_t)root->length - ACPI_SDT_HEADER_SIZE) / entry_size;
+    const size_t entries_count = ((size_t)root->length - ACPI_SDT_HEADER_SIZE) / entry_size;
     const uint8_t *entries = (const uint8_t *)root + ACPI_SDT_HEADER_SIZE;
 
     for (size_t index = 0U; index < entries_count; ++index) {
@@ -205,8 +204,7 @@ static bool acpi_parse_madt(const acpi_sdt_header_t *table, acpi_platform_t *pla
                     return false;
                 }
 
-                platform->lapic_phys =
-                    ((const acpi_madt_lapic_override_t *)entry)->address;
+                platform->lapic_phys = ((const acpi_madt_lapic_override_t *)entry)->address;
                 break;
             }
             default:
@@ -239,12 +237,10 @@ acpi_status_t acpi_init(void) {
     }
 #endif
 
-    if (limine_rsdp_request.response == NULL ||
-        limine_rsdp_request.response->address == NULL) {
+    if (limine_rsdp_request.response == NULL || limine_rsdp_request.response->address == NULL) {
         return ACPI_ERR_NO_RSDP;
     }
 
-    
     uint64_t rsdp_phys = (uint64_t)(uintptr_t)limine_rsdp_request.response->address;
     if (rsdp_phys == 0ULL) {
         return ACPI_ERR_BAD_RSDP;
