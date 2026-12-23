@@ -143,3 +143,13 @@ endif
 .PHONY: test-vmm
 test-vmm: $(TEST_BUILD)/test_vmm
 	./$<
+
+# Подмена аппаратных операций только для host-тестов PIC.
+PIC_MOCKS := tests/mocks/include/arch/io.h tests/mocks/include/idt/idt.h
+$(TEST_BUILD)/obj/pic.o: TEST_CFLAGS := -Itests/mocks/include $(TEST_CFLAGS)
+$(TEST_BUILD)/obj/test_pic.o: TEST_CXXFLAGS := -Itests/mocks/include $(TEST_CXXFLAGS)
+$(TEST_BUILD)/obj/pic.o $(TEST_BUILD)/obj/test_pic.o: $(PIC_MOCKS)
+
+.PHONY: test-pic
+test-pic: $(TEST_BUILD)/test_pic
+	./$<
