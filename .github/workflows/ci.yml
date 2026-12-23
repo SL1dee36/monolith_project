@@ -83,7 +83,7 @@ jobs:
           echo "$CHANGED_FILES"
           echo "$CHANGED_FILES" | xargs clang-format --dry-run --Werror
 
-    host-tests:
+  host-tests:
     name: Host Unit Tests
     runs-on: ubuntu-latest
 
