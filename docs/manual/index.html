@@ -854,11 +854,74 @@
       .git-list { max-height: 260px; }
     }
 
+
+    .menu-toggle-btn {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      width: 38px;
+      height: 36px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .menu-toggle-btn:hover { border-color: var(--accent); }
+    .sidebar-head-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .sidebar-close-btn {
+      display: none;
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 6px;
+      width: 30px;
+      height: 30px;
+      font-size: 16px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .sidebar-close-btn:hover { color: var(--text); border-color: var(--accent); }
+    .sidebar-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.55);
+      z-index: 1100;
+    }
+    .sidebar-backdrop.open { display: block; }
+
     @media (max-width: 900px) {
       .app { grid-template-columns: 1fr; }
-      .sidebar { position: static; height: auto; }
-      .main { padding: 18px 16px 40px; }
-      .doc-page { padding: 20px 18px; }
+      .menu-toggle-btn { display: inline-flex; }
+      .sidebar-close-btn { display: inline-flex; align-items: center; justify-content: center; }
+      .sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: 290px;
+        max-width: 85vw;
+        height: 100vh;
+        z-index: 1200;
+        transform: translateX(-105%);
+        transition: transform 0.22s ease;
+        box-shadow: 10px 0 32px rgba(0, 0, 0, 0.5);
+      }
+      .sidebar.open {
+        transform: translateX(0);
+      }
+      .main { padding: 16px 14px 40px; }
+      .doc-page { padding: 20px 16px; }
+      .kluk-block-card { padding: 18px 16px; }
     }
 
     /* Печать и конвертация в PDF */
@@ -913,10 +976,14 @@
   </style>
 </head>
 <body>
+  <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
   <div class="app">
-    <aside class="sidebar">
+    <aside class="sidebar" id="sidebar">
       <div class="brand">
-        <h1>Monolith Kernel</h1>
+        <div class="sidebar-head-row">
+          <h1>Monolith Kernel</h1>
+          <button class="sidebar-close-btn" id="sidebarCloseBtn" type="button" aria-label="Закрыть меню">✕</button>
+        </div>
         <p>Техническая документация (x86_64, C11, Limine)</p>
       </div>
 
@@ -931,7 +998,10 @@
 
     <main class="main">
       <div class="topbar">
-        <div class="page-indicator" id="pageIndicator">Страница 1 из 10</div>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <button class="menu-toggle-btn" id="menuToggleBtn" type="button" aria-label="Открыть меню">☰</button>
+          <div class="page-indicator" id="pageIndicator">Страница 1 из 13</div>
+        </div>
         <div class="nav-group">
           <button class="btn" id="prevBtnTop" type="button">← Назад</button>
           <button class="btn" id="nextBtnTop" type="button">Вперёд →</button>
@@ -3127,6 +3197,34 @@ int kstrcmp(const char *s1, const char *s2) {
       btn.addEventListener('click', () => {
         const next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
         applyTheme(next);
+      });
+    })();
+  </script>
+
+
+  <script>
+    (function () {
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('sidebarBackdrop');
+      const openBtn = document.getElementById('menuToggleBtn');
+      const closeBtn = document.getElementById('sidebarCloseBtn');
+      if (!sidebar || !backdrop || !openBtn) return;
+
+      function setOpen(val) {
+        sidebar.classList.toggle('open', val);
+        backdrop.classList.toggle('open', val);
+      }
+
+      openBtn.addEventListener('click', () => setOpen(!sidebar.classList.contains('open')));
+      if (closeBtn) closeBtn.addEventListener('click', () => setOpen(false));
+      backdrop.addEventListener('click', () => setOpen(false));
+      sidebar.addEventListener('click', (e) => {
+        if (e.target.closest('.toc-btn') && window.innerWidth <= 900) {
+          setOpen(false);
+        }
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') setOpen(false);
       });
     })();
   </script>
