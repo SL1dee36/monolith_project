@@ -8,6 +8,7 @@
 #include "idt/idt.h"
 #include "mm/memmap.h"
 #include "mm/pmm.h"
+#include "drivers/fb.h"
 
 /**
  * @brief
@@ -77,4 +78,16 @@ void kmain(void) {
     // __asm__ volatile ("ud2");
 
     hcf();
+	fb_init();
+    if (fb_ready()) {
+        fb_clear(0x000000);                        /* чёрный фон */
+        fb_fill_rect(100, 100, 200, 100, 0xFF0000); /* красный */
+        fb_fill_rect(350, 100, 200, 100, 0x00FF00); /* зелёный */
+        fb_fill_rect(600, 100, 150, 100, 0x0000FF); /* синий */
+        fb_put_pixel(10, 10, 0xFFFFFF);            /* белая точка */
+    }
+
+    for (;;) {
+        __asm__ volatile ("hlt");
+    }
 }

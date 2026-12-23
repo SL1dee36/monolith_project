@@ -18,3 +18,10 @@ __attribute__((used,
 
 // Маркер конца
 __attribute__((used, section(".requests_end_marker"))) volatile LIMINE_REQUESTS_END_MARKER
+
+// framebuffer_request 
+volatile struct limine_framebuffer_request framebuffer_request = {
+    .id       = LIMINE_FRAMEBUFFER_REQUEST,
+    .revision = 0,
+    .response = NULL
+};
