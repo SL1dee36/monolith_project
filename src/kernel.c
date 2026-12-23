@@ -120,10 +120,10 @@ void kmain(void) {
     rtc_datetime_t datetime;
 
     if (rtc_read_datetime(&datetime)) {
-        kprintf("[RTC] Date: %u-%u-%u\n", (unsigned int)datetime.year, (unsigned int)datetime.month,
-                (unsigned int)datetime.day);
+        kprintf("[RTC] Date: %04u-%02u-%02u\n", (unsigned int)datetime.year,
+                (unsigned int)datetime.month, (unsigned int)datetime.day);
 
-        kprintf("[RTC] Time: %u:%u:%u\n", (unsigned int)datetime.hour,
+        kprintf("[RTC] Time: %02u:%02u:%02u\n", (unsigned int)datetime.hour,
                 (unsigned int)datetime.minute, (unsigned int)datetime.second);
     } else {
         kprint("[ERROR] RTC read failed\n");
