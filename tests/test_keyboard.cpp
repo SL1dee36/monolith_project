@@ -307,14 +307,14 @@ TEST_F(KeyboardTest, PreservesDisabledInterrupts) {
 }
 
 // Caps Lock не должен изменять цифры.
-TEST_F(KeyboardTest, DISABLED_CapsLockDoesNotShiftDigits) {
+TEST_F(KeyboardTest, CapsLockDoesNotShiftDigits) {
     // Регрессионный тест отключён: текущая логика Caps Lock влияет на цифры.
     Feed({0x3a, 2});
     ExpectText("1");
 }
 
 // Отпускание одного Shift не должно сбрасывать второй.
-TEST_F(KeyboardTest, DISABLED_ReleasingOneShiftPreservesOther) {
+TEST_F(KeyboardTest, ReleasingOneShiftPreservesOther) {
     // Регрессионный тест отключён: драйвер хранит общий флаг для обеих Shift.
     Feed({0x2a, 0x36, 0xaa, 0x1e});
     ExpectText("A");
