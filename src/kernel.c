@@ -9,6 +9,7 @@
 #include "mm/memmap.h"
 #include "mm/pmm.h"
 #include "mm/heap.h"
+#include "mm/vmm.h"
 
 /**
  * @brief
@@ -72,6 +73,8 @@ void kmain(void) {
     memmap_print_summary();
     (void)pmm_init();
     pmm_print_summary();
+    (void)vmm_init();
+    vmm_print_summary();
     (void)heap_init();
     heap_print_summary();
     serial_print("[OK] Monolith kernel: ready\n");
