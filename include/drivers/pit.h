@@ -42,4 +42,3 @@ uint64_t timer_get_uptime_ms(void);
 void sleep_ms(uint32_t ms);
 
 #endif /* MONOLITH_DRIVERS_PIT_H */
-
