@@ -399,4 +399,92 @@ TEST_F(VmmDeathTest, DirectInvalidation) {
     })), ::testing::ExitedWithCode(0), "");
 }
 
+// Создание, проверка верхней половины, переключение CR3 и удаление пространства.
+TEST_F(VmmDeathTest, CreateSwitchAndDestroySpace) {
+    ASSERT_EXIT((RunIsolated([&] {
+        ASSERT_EQ(vmm_init(), VMM_OK);
+        Table(mock_cr3)[256] = 0x55000ULL | VMM_PAGE_PRESENT | VMM_PAGE_WRITE;
+        Table(mock_cr3)[511] = 0x66000ULL | VMM_PAGE_PRESENT | VMM_PAGE_WRITE;
+
+        const uint64_t free_before = mock_free_frames;
+        vmm_space_t user_space = {0ULL};
+        ASSERT_TRUE(vmm_create_space(&user_space));
+        ASSERT_NE(user_space.pml4_phys, 0U);
+        ASSERT_NE(user_space.pml4_phys, mock_cr3);
+        EXPECT_EQ(Table(user_space.pml4_phys)[0], 0U);
+        EXPECT_EQ(Table(user_space.pml4_phys)[256], Table(mock_cr3)[256]);
+        EXPECT_EQ(Table(user_space.pml4_phys)[511], Table(mock_cr3)[511]);
+
+        const uint64_t user_frame = pmm_alloc_frame();
+        ASSERT_NE(user_frame, 0U);
+        ASSERT_TRUE(vmm_map_page(&user_space, 0x400000, user_frame,
+                                 VMM_PAGE_WRITE | VMM_PAGE_USER));
+
+        ASSERT_TRUE(vmm_switch_space(&user_space));
+        EXPECT_EQ(mock_cr3, user_space.pml4_phys);
+        EXPECT_EQ(mock_cr3_writes, 1U);
+        ASSERT_TRUE(vmm_switch_space(&user_space));
+        EXPECT_EQ(mock_cr3_writes, 1U);
+
+        // Активное пространство и пространство ядра не должны уничтожаться.
+        vmm_destroy_space(&user_space);
+        EXPECT_NE(user_space.pml4_phys, 0U);
+        vmm_destroy_space(vmm_get_kernel_space());
+        EXPECT_NE(vmm_get_kernel_space()->pml4_phys, 0U);
+
+        ASSERT_TRUE(vmm_switch_space(nullptr));
+        EXPECT_EQ(mock_cr3, vmm_get_kernel_space()->pml4_phys);
+        EXPECT_EQ(mock_cr3_writes, 2U);
+
+        vmm_destroy_space(&user_space);
+        EXPECT_EQ(user_space.pml4_phys, 0U);
+        ASSERT_TRUE(pmm_free_frame(user_frame));
+        EXPECT_EQ(mock_free_frames, free_before);
+    })), ::testing::ExitedWithCode(0), "");
+}
+
+// Клонирование адресного пространства с копированием страниц и откатом при OOM.
+TEST_F(VmmDeathTest, CloneSpaceAndOomRollback) {
+    ASSERT_EXIT((RunIsolated([&] {
+        ASSERT_EQ(vmm_init(), VMM_OK);
+        vmm_space_t src = {0ULL};
+        ASSERT_TRUE(vmm_create_space(&src));
+
+        const uint64_t src_frame = pmm_alloc_frame();
+        ASSERT_NE(src_frame, 0U);
+        Table(src_frame)[0] = 0xCAFEBABE12345678ULL;
+        ASSERT_TRUE(vmm_map_page(&src, 0x800000, src_frame, VMM_PAGE_WRITE | VMM_PAGE_USER));
+
+        vmm_space_t dst = {0ULL};
+        ASSERT_TRUE(vmm_clone_space(&src, &dst));
+        ASSERT_NE(dst.pml4_phys, 0U);
+        ASSERT_NE(dst.pml4_phys, src.pml4_phys);
+
+        uint64_t dst_phys = 0ULL;
+        uint64_t dst_flags = 0ULL;
+        ASSERT_TRUE(vmm_virt_to_phys(&dst, 0x800000, &dst_phys, &dst_flags));
+        EXPECT_NE(dst_phys, src_frame);
+        EXPECT_EQ(dst_flags, VMM_PAGE_PRESENT | VMM_PAGE_WRITE | VMM_PAGE_USER);
+        EXPECT_EQ(Table(dst_phys)[0], 0xCAFEBABE12345678ULL);
+
+        // Изоляция: изменение копии не меняет оригинал.
+        Table(dst_phys)[0] = 0x1122334455667788ULL;
+        EXPECT_EQ(Table(src_frame)[0], 0xCAFEBABE12345678ULL);
+
+        // Проверка отката при нехватке памяти (OOM посреди клонирования).
+        const uint64_t free_before_oom = mock_free_frames;
+        mock_alloc_limit = mock_alloc_calls + 2U;
+        vmm_space_t failed_dst = {0ULL};
+        EXPECT_FALSE(vmm_clone_space(&src, &failed_dst));
+        EXPECT_EQ(failed_dst.pml4_phys, 0ULL);
+        EXPECT_EQ(mock_free_frames, free_before_oom);
+        mock_alloc_limit = UINT64_MAX;
+
+        vmm_destroy_space(&dst);
+        ASSERT_TRUE(pmm_free_frame(dst_phys));
+        vmm_destroy_space(&src);
+        ASSERT_TRUE(pmm_free_frame(src_frame));
+    })), ::testing::ExitedWithCode(0), "");
+}
+
 } // namespace
