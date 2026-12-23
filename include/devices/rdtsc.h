@@ -30,4 +30,3 @@ bool rdtscp_is_supported(void);
 uint64_t rdtscp(uint32_t *aux);
 
 #endif /* MONOLITH_DEVICES_RDTSC_H */
-
