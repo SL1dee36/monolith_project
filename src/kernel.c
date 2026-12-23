@@ -13,6 +13,13 @@
 #include "mm/vmm.h"
 #include "drivers/fb.h"
 
+#include "devices/serial.h"
+#include "devices/kprintf.h"
+#include "devices/rdtsc.h"
+
+#include "drivers/pit.h"
+#include "drivers/keyboard.h"
+
 /**
  * @brief
  *  Вызывает полную и необратимую остановку процессора (Halt and Catch Fire).
@@ -81,6 +88,21 @@ void kmain(void) {
     // и исключение до перехода на нашу таблицу попало бы в чужой сегмент.
     gdt_init();
     idt_init();
+
+    serial_config_t serial_config = {
+        .baud_rate = 115200u,
+        .data_bits = SERIAL_DATA_8B,
+        .stop_bits = SERIAL_STOP_1B,
+        .parity = SERIAL_PARITY_NONE
+    };
+    
+    if (serial_init(COM1, serial_config) != SIO_OK) {
+        kernel_panic(
+            "COM1 initialization failed",
+            NULL
+        );
+    }
+
     (void)memmap_init();
     memmap_print_summary();
     (void)pmm_init();
