@@ -21,11 +21,6 @@ __attribute__((used,
                section(".requests"))) volatile struct limine_rsdp_request limine_rsdp_request = {
     .id = LIMINE_RSDP_REQUEST, .revision = 0, .response = NULL};
 
-// Запрос framebuffer Limine
-__attribute__((
-    used, section(".requests"))) volatile struct limine_framebuffer_request framebuffer_request = {
-    .id = LIMINE_FRAMEBUFFER_REQUEST, .revision = 0, .response = NULL};
-
 // Запрос framebuffer.
 __attribute__((
     used,
