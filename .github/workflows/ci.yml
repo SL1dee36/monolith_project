@@ -91,14 +91,33 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Install host testing dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libgtest-dev pkg-config
+
+      - name: Verify GoogleTest installation
+        run: |
+          pkg-config --modversion gtest
+          pkg-config --cflags --libs gtest_main
+
       - name: Run host tests (warnings are errors)
         shell: bash
         run: |
+          set -o pipefail
           make test 2>&1 | tee test.log
           if grep -Ei 'warning *:' test.log; then
             echo "::error::Host tests produced warnings"
             exit 1
           fi
+
+      - name: Upload host test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: host-test-logs
+          path: test.log
+          retention-days: 14
 
   build-and-artifacts:
     name: Build Kernel, Smoke Test & Upload Artifacts
