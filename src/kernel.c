@@ -8,7 +8,7 @@
 #include "idt/idt.h"
 #include "mm/memmap.h"
 #include "mm/pmm.h"
-#include "drivers/fb.h"
+#include "mm/heap.h"
 
 /**
  * @brief
@@ -72,12 +72,14 @@ void kmain(void) {
     memmap_print_summary();
     (void)pmm_init();
     pmm_print_summary();
+    (void)heap_init();
+    heap_print_summary();
     serial_print("[OK] Monolith kernel: ready\n");
 
     // Тест невалидной инструкцией, я честно говоря лучшебы поиграл в майнкрафт нежеле вот это всё
     // __asm__ volatile ("ud2");
 
-    hcf();
+     hcf();
     fb_init();
     if (fb_ready()) {
         fb_clear(0x000000);
