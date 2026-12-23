@@ -1,6 +1,5 @@
 #ifndef MONOLITH_DRIVERS_FB_H
 #define MONOLITH_DRIVERS_FB_H
-
 #include <stdint.h>
 #include <stddef.h>
 
