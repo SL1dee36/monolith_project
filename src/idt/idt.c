@@ -263,7 +263,6 @@ void serial_print(const char *str) {
 }
 
 void idt_init(void) {
-    serial_init();
 
     for (size_t i = 0; i < IDT_ENTRIES; i++) {
         isr_handlers[i] = NULL;
