@@ -153,3 +153,8 @@ $(TEST_BUILD)/obj/pic.o $(TEST_BUILD)/obj/test_pic.o: $(PIC_MOCKS)
 .PHONY: test-pic
 test-pic: $(TEST_BUILD)/test_pic
 	./$<
+
+# Запуск host-тестов IDT; IRQ и ассемблер подменяются в test_idt.cpp.
+.PHONY: test-idt
+test-idt: $(TEST_BUILD)/test_idt
+	./$<
