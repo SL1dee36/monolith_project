@@ -10,7 +10,8 @@ static volatile uint32_t tail;  /* индекс для чтения */
 static volatile uint32_t count; /* количество элементов */
 
 /* ---------- состояние модификаторов ---------- */
-static volatile bool shift_pressed;
+static volatile bool left_shift_pressed;
+static volatile bool right_shift_pressed;
 static volatile bool caps_lock;
 static volatile bool ctrl_pressed;
 static volatile bool alt_pressed;
@@ -158,8 +159,10 @@ static void keyboard_push(uint8_t scancode) {
     /* модификаторы: обрабатываем и make, и break */
     switch (code) {
         case 0x2A: /* Left Shift */
+            left_shift_pressed = make;
+            return;
         case 0x36: /* Right Shift */
-            shift_pressed = make;
+            right_shift_pressed = make;
             return;
         case 0x1D: /* Ctrl */
             ctrl_pressed = make;
@@ -180,13 +183,19 @@ static void keyboard_push(uint8_t scancode) {
     }
 
     /* получаем ASCII-символ с учётом Shift и Caps Lock */
+    bool shift_pressed = left_shift_pressed || right_shift_pressed;
     char ch = 0;
     if (code < 128) {
-        if (shift_pressed ^ caps_lock) { /* Shift инвертирует Caps Lock */
-            ch = keymap_shift[code];
-        } else {
-            ch = keymap_normal[code];
+        bool is_letter = (code >= 0x10 && code <= 0x19) ||  /* q..p */
+                         (code >= 0x1E && code <= 0x26) ||  /* a..l */
+                         (code >= 0x2C && code <= 0x32);    /* z..m */
+
+        bool use_shift = shift_pressed;
+        if (is_letter) {
+            use_shift = shift_pressed ^ caps_lock;
         }
+
+        ch = use_shift ? keymap_shift[code] : keymap_normal[code];
     }
 
     /* если символ не определён, выходим */
@@ -223,7 +232,8 @@ static void keyboard_irq_handler(interrupt_frame_t *frame) {
 void keyboard_init(void) {
     /* сброс состояния */
     head = tail = count = 0;
-    shift_pressed = caps_lock = ctrl_pressed = alt_pressed = false;
+    left_shift_pressed = right_shift_pressed = false;
+    caps_lock = ctrl_pressed = alt_pressed = false;
     extended_scancode = false;
 
     /* регистрируем обработчик IRQ1 и разрешаем линию */
