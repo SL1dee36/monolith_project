@@ -1,3 +1,20 @@
+/**
+ * @file test_heap.cpp
+ * @brief Модульные host-тесты аллокатора кучи ядра (`src/mm/heap.c`) на базе GoogleTest.
+ *
+ * @details
+ * Зачем нужен этот файл:
+ *   Проверяет `heap_init`, `kmalloc`, `kzalloc`, `kfree` и `heap_get_stats` на реальных
+ *   сценариях: выравнивание на 16 байт, разбиение и слияние малых блоков (coalescing),
+ *   крупные многостраничные аллокации, обнуление в `kzalloc`, защиту от double-free и
+ *   чужих указателей, а также корректное поведение при нехватке памяти (OOM).
+ *
+ * Как устроены моки (заглушки):
+ *   - `mock_ram` имитирует 64 физических фрейма (по 4 KiB) поверх HHDM.
+ *   - Заглушки `pmm_alloc_frame()` / `pmm_free_frame()` позволяют тестировать даже
+ *     фрагментацию (непрерывные vs несмежные фреймы через `mock_force_non_contiguous`).
+ */
+
 #include <gtest/gtest.h>
 #include <cstddef>
 #include <cstdint>

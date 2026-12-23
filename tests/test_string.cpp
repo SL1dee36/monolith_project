@@ -1,3 +1,16 @@
+/**
+ * @file test_string.cpp
+ * @brief Модульные host-тесты ядерных строковых и memory-функций (`src/lib/string.c`).
+ *
+ * @details
+ * Зачем нужен этот файл:
+ *   Проверяет `kstrlen`, `kstrcmp`, `kstrncmp`, `kmemset`, `kmemcpy`, `kmemmove` и `kmemcmp`,
+ *   включая параметризованные тесты (GoogleTest `TestWithParam`), обработку `NULL`,
+ *   нулевых длин, перекрывающихся областей в `kmemmove` и символов `>= 0x80`.
+ *   Как и в `test_conv.cpp`, используется сторожевой байт `kCanary = 0x7E` для контроля
+ *   неприкосновенности соседних байтов буфера.
+ */
+
 #include <gtest/gtest.h>
 
 #include <array>
