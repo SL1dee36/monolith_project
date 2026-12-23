@@ -74,11 +74,51 @@ static void setup_valid_tables(void) {
     limine_rsdp_request.response = &mock_rsdp_response;
     acpi_test_reset();
 
-    acpi_sdt_header_t *fadt = make_table(0x2000ULL, ACPI_FADT_SIGNATURE, 36U);
-    set_table_checksum(fadt, 36U);
+    acpi_sdt_header_t *fadt = make_table(0x2000ULL, ACPI_FADT_SIGNATURE, sizeof(acpi_fadt_t));
+    acpi_fadt_t *fadt_data = (acpi_fadt_t *)fadt;
+    fadt_data->sci_interrupt = 9U;
+    fadt_data->pm_tmr_blk = 0x608U;
+    set_table_checksum(fadt, fadt->length);
 
-    acpi_sdt_header_t *madt = make_table(0x3000ULL, ACPI_MADT_SIGNATURE, 36U);
-    set_table_checksum(madt, 36U);
+    acpi_sdt_header_t *madt = make_table(
+        0x3000ULL, ACPI_MADT_SIGNATURE,
+        (uint32_t)(sizeof(acpi_madt_t) + sizeof(acpi_madt_lapic_t) +
+                   sizeof(acpi_madt_ioapic_t) + sizeof(acpi_madt_iso_t)));
+    acpi_madt_t *madt_data = (acpi_madt_t *)madt;
+    madt_data->lapic_address = 0xFEE00000U;
+    madt_data->flags = 1U;
+
+    uint8_t *entries = (uint8_t *)madt + sizeof(acpi_madt_t);
+    size_t offset = 0U;
+
+    acpi_madt_lapic_t lapic = {
+        .entry = {.type = ACPI_MADT_ENTRY_LAPIC, .length = sizeof(acpi_madt_lapic_t)},
+        .acpi_processor_id = 0U,
+        .lapic_id = 0U,
+        .flags = 1U,
+    };
+    memcpy(entries + offset, &lapic, sizeof(lapic));
+    offset += sizeof(lapic);
+
+    acpi_madt_ioapic_t ioapic = {
+        .entry = {.type = ACPI_MADT_ENTRY_IOAPIC, .length = sizeof(acpi_madt_ioapic_t)},
+        .ioapic_id = 0U,
+        .reserved = 0U,
+        .address = 0xFEC00000U,
+        .gsi_base = 0U,
+    };
+    memcpy(entries + offset, &ioapic, sizeof(ioapic));
+    offset += sizeof(ioapic);
+
+    acpi_madt_iso_t iso = {
+        .entry = {.type = ACPI_MADT_ENTRY_ISO, .length = sizeof(acpi_madt_iso_t)},
+        .bus = 0U,
+        .source_irq = 0U,
+        .gsi = 2U,
+        .flags = 0U,
+    };
+    memcpy(entries + offset, &iso, sizeof(iso));
+    set_table_checksum(madt, madt->length);
 
     acpi_sdt_header_t *xsdt = make_table(0x4000ULL, "XSDT", 36U + 2U * sizeof(uint64_t));
     uint64_t xsdt_entries[2] = {0x2000ULL, 0x3000ULL};
@@ -118,6 +158,7 @@ static void test_pre_init(void) {
     acpi_test_reset();
     assert(acpi_get_status() == ACPI_NOT_INITIALIZED);
     assert(acpi_get_rsdp() == NULL);
+    assert(acpi_get_platform() == NULL);
     assert(acpi_find_table(ACPI_MADT_SIGNATURE) == NULL);
     assert(acpi_get_table_count() == 0U);
 }
@@ -154,7 +195,20 @@ static void test_xsdt_lookup(void) {
     setup_valid_tables();
     assert(acpi_init() == ACPI_OK);
     assert(acpi_get_rsdp() != NULL);
+    assert(acpi_get_platform() != NULL);
     assert(acpi_get_table_count() == 2U);
+
+    const acpi_platform_t *platform = acpi_get_platform();
+    assert(platform->lapic_phys == 0xFEE00000ULL);
+    assert(platform->lapic_count == 1U);
+    assert(platform->ioapic_count == 1U);
+    assert(platform->ioapics[0].address == 0xFEC00000U);
+    assert(platform->ioapics[0].gsi_base == 0U);
+    assert(platform->iso_count == 1U);
+    assert(platform->isos[0].gsi == 2U);
+    assert(platform->acpi_revision == 1U);
+    assert(platform->sci_interrupt == 9U);
+    assert(platform->pm_timer_phys == 0x608U);
 
     const acpi_sdt_header_t *madt = acpi_find_table(ACPI_MADT_SIGNATURE);
     const acpi_sdt_header_t *fadt = acpi_find_table(ACPI_FADT_SIGNATURE);
@@ -202,6 +256,41 @@ static void test_rsdt_fallback(void) {
     assert(acpi_get_table_count() == 2U);
 }
 
+static void test_missing_madt(void) {
+    setup_valid_tables();
+    memcpy(table_at(0x3000ULL)->signature, "BAD!", ACPI_TABLE_SIGNATURE_LENGTH);
+    assert(acpi_init() == ACPI_ERR_NO_MADT);
+    assert(acpi_get_status() == ACPI_NOT_INITIALIZED);
+}
+
+static void test_missing_fadt(void) {
+    setup_valid_tables();
+    memcpy(table_at(0x2000ULL)->signature, "BAD!", ACPI_TABLE_SIGNATURE_LENGTH);
+    assert(acpi_init() == ACPI_ERR_NO_FADT);
+    assert(acpi_get_status() == ACPI_NOT_INITIALIZED);
+}
+
+static void test_lapic_override(void) {
+    setup_valid_tables();
+
+    acpi_sdt_header_t *madt = table_at(0x3000ULL);
+    const size_t override_offset = sizeof(acpi_madt_t) + sizeof(acpi_madt_lapic_t) +
+                                   sizeof(acpi_madt_ioapic_t) + sizeof(acpi_madt_iso_t);
+    acpi_madt_lapic_override_t override = {
+        .entry = {.type = ACPI_MADT_ENTRY_LAPIC_OVERRIDE,
+                  .length = sizeof(acpi_madt_lapic_override_t)},
+        .reserved = 0U,
+        .address = 0xFFFFFEE01000ULL,
+    };
+    memcpy((uint8_t *)madt + override_offset, &override, sizeof(override));
+    madt->length = (uint32_t)(override_offset + sizeof(override));
+    set_table_checksum(madt, madt->length);
+
+    acpi_test_reset();
+    assert(acpi_init() == ACPI_OK);
+    assert(acpi_get_platform()->lapic_phys == 0xFFFFFEE01000ULL);
+}
+
 int main(void) {
     test_pre_init();
     test_no_memmap();
@@ -210,6 +299,9 @@ int main(void) {
     test_xsdt_lookup();
     test_table_checksum_validation();
     test_rsdt_fallback();
+    test_missing_madt();
+    test_missing_fadt();
+    test_lapic_override();
 
     printf("[PASS] All ACPI unit tests passed!\n");
     return 0;
