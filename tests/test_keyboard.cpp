@@ -8,7 +8,7 @@ extern "C" {
 #include "drivers/keyboard.h"
 #include "arch/io.h"
 #include "idt/idt.h"
-#include "idt/pic.h"
+#include "idt/irq.h"
 }
 
 // Состояние имитируемого оборудования и журнал вызовов.
@@ -19,9 +19,9 @@ bool irq_enabled; // Имитируемое состояние флага IF.
 std::vector<std::string> events; // Порядок аппаратных операций.
 std::vector<uint8_t> eois; // Номера подтверждённых IRQ.
 std::vector<uint16_t> reads; // Адреса прочитанных портов.
-uint8_t registered_vector;
-uint8_t masked_irq;
-bool masked;
+uint8_t registered_irq;
+uint8_t enabled_irq;
+std::vector<std::string> messages;
 }
 
 // Подмена аппаратного ввода и функций контроллера прерываний.
@@ -31,23 +31,28 @@ extern "C" uint8_t inb(uint16_t port) {
     return scancode;
 }
 // Сохраняем обработчик для вызова из теста.
-extern "C" void idt_register_handler(uint8_t vector, isr_handler_t callback) {
-    registered_vector = vector;
+extern "C" bool irq_register(uint8_t irq, isr_handler_t callback) {
+    registered_irq = irq;
     handler = callback;
     events.push_back("register");
+    return irq < 16;
 }
-// Запоминаем изменение маски линии PIC.
-extern "C" bool pic_set_mask(uint8_t irq, bool mask) {
-    masked_irq = irq;
-    masked = mask;
-    events.push_back("mask");
-    return irq < PIC_IRQ_COUNT;
+// Запоминаем разрешение линии IRQ.
+extern "C" bool irq_enable(uint8_t irq) {
+    enabled_irq = irq;
+    events.push_back("enable_irq");
+    return irq < 16;
 }
 // Регистрируем подтверждение завершения прерывания.
-extern "C" bool pic_eoi(uint8_t irq) {
+extern "C" bool irq_eoi(uint8_t irq) {
     eois.push_back(irq);
     events.push_back("eoi");
-    return irq < PIC_IRQ_COUNT;
+    return irq < 16;
+}
+// Сохраняем диагностический вывод без обращения к UART.
+extern "C" void serial_print(const char *str) {
+    messages.emplace_back(str);
+    events.push_back("print");
 }
 // Возвращаем состояние IF без выполнения инструкций процессора.
 extern "C" bool interrupts_are_enabled(void) {
@@ -74,8 +79,8 @@ protected:
         events.clear();
         reads.clear();
         eois.clear();
-        registered_vector = masked_irq = 0xff;
-        masked = true;
+        registered_irq = enabled_irq = 0xff;
+        messages.clear();
         keyboard_init();
         ASSERT_NE(handler, nullptr);
     }
@@ -99,12 +104,11 @@ protected:
     }
 };
 
-// Проверяем регистрацию обработчика IRQ1 до снятия маски PIC.
+// Проверяем регистрацию обработчика IRQ1 до разрешения линии IRQ.
 TEST_F(KeyboardTest, RegistersAndUnmasksIrq1) {
-    EXPECT_EQ(registered_vector, PIC_MASTER_VECTOR + 1);
-    EXPECT_EQ(masked_irq, 1);
-    EXPECT_FALSE(masked);
-    EXPECT_EQ(events, (std::vector<std::string>{"register", "mask"}));
+    EXPECT_EQ(registered_irq, 1);
+    EXPECT_EQ(enabled_irq, 1);
+    EXPECT_EQ(events, (std::vector<std::string>{"register", "enable_irq"}));
 }
 
 // Пустой буфер возвращает -1 без изменения состояния прерываний.
@@ -184,14 +188,18 @@ TEST_F(KeyboardTest, ExtendedMakeAndBreakIgnored) {
     ExpectText("a");
 }
 
-// Каждый IRQ читает порт 0x60 и затем подтверждается через PIC.
-TEST_F(KeyboardTest, EveryIrqReadsPortAndAcknowledgesPic) {
+// Каждый IRQ читает порт 0x60 и затем подтверждается через IRQ API.
+TEST_F(KeyboardTest, EveryIrqReadsLogsAndAcknowledges) {
     events.clear();
     Feed({0x1e, 0x9e, 0xe0, 0x48, 0x3a});
     EXPECT_EQ(reads, std::vector<uint16_t>(5, 0x60));
     EXPECT_EQ(eois, std::vector<uint8_t>(5, 1));
-    EXPECT_EQ(events, (std::vector<std::string>{"read", "eoi", "read", "eoi", "read",
-                                               "eoi", "read", "eoi", "read", "eoi"}));
+    EXPECT_EQ(messages, std::vector<std::string>(5, "IRQ1\n"));
+    std::vector<std::string> expected;
+    for (int i = 0; i < 5; ++i) {
+        expected.insert(expected.end(), {"read", "print", "eoi"});
+    }
+    EXPECT_EQ(events, expected);
 }
 
 // При заполнении буфера новый символ отбрасывается без потери старых.
@@ -228,13 +236,15 @@ TEST_F(KeyboardTest, ModifierUpdatedWhileFull) {
 
 // Повторная инициализация очищает буфер, модификаторы и префикс E0.
 TEST_F(KeyboardTest, ReinitClearsBufferAndModifiersAndPrefix) {
-    Feed({0x1e, 0x2a, 0x3a, 0xe0});
+    Feed({0x1e, 0x2a, 0xe0});
     keyboard_init();
     EXPECT_FALSE(keyboard_has_data());
     Feed({0x1e});
     ExpectText("a");
-    Feed({0x2a, 0x1e});
-    ExpectText("A");
+    Feed({0x3a, 0xaa});
+    keyboard_init();
+    Feed({0x1e});
+    ExpectText("a");
 }
 
 // После чтения символа исходное разрешённое состояние IF восстанавливается.
@@ -256,14 +266,12 @@ TEST_F(KeyboardTest, PreservesDisabledInterrupts) {
     EXPECT_EQ(events, (std::vector<std::string>{"query"}));
 }
 
-// Временно отключено до фикса драйвера
 // Caps Lock не должен изменять цифры.
 TEST_F(KeyboardTest, DISABLED_CapsLockDoesNotShiftDigits) {
     Feed({0x3a, 2});
     ExpectText("1");
 }
 
-// Временно отключено до фикса драйвера
 // Отпускание одного Shift не должно сбрасывать второй.
 TEST_F(KeyboardTest, DISABLED_ReleasingOneShiftPreservesOther) {
     Feed({0x2a, 0x36, 0xaa, 0x1e});
