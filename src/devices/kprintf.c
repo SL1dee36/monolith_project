@@ -8,12 +8,7 @@
 
 #define NUMBER_BUFFER_SIZE 32u
 
-typedef enum {
-    LENGTH_DEFAULT,
-    LENGTH_LONG,
-    LENGTH_LONG_LONG,
-    LENGTH_SIZE
-} format_length_t;
+typedef enum { LENGTH_DEFAULT, LENGTH_LONG, LENGTH_LONG_LONG, LENGTH_SIZE } format_length_t;
 
 void kputc(char c) {
     if (c == '\n') {
@@ -33,15 +28,8 @@ void kprint(const char *str) {
     }
 }
 
-static void print_unsigned(
-    uint64_t value,
-    unsigned int base,
-    bool uppercase
-) {
-    const char *digits =
-        uppercase
-            ? "0123456789ABCDEF"
-            : "0123456789abcdef";
+static void print_unsigned(uint64_t value, unsigned int base, bool uppercase) {
+    const char *digits = uppercase ? "0123456789ABCDEF" : "0123456789abcdef";
 
     char buffer[NUMBER_BUFFER_SIZE];
     size_t count = 0;
@@ -62,8 +50,7 @@ static void print_signed(int64_t value) {
     if (value < 0) {
         kputc('-');
 
-        magnitude =
-            (uint64_t)(-(value + 1)) + 1u;
+        magnitude = (uint64_t)(-(value + 1)) + 1u;
     } else {
         magnitude = (uint64_t)value;
     }
@@ -71,10 +58,7 @@ static void print_signed(int64_t value) {
     print_unsigned(magnitude, 10, false);
 }
 
-static uint64_t read_unsigned(
-    va_list *args,
-    format_length_t length
-) {
+static uint64_t read_unsigned(va_list *args, format_length_t length) {
     switch (length) {
         case LENGTH_LONG:
             return va_arg(*args, unsigned long);
@@ -90,10 +74,7 @@ static uint64_t read_unsigned(
     }
 }
 
-static int64_t read_signed(
-    va_list *args,
-    format_length_t length
-) {
+static int64_t read_signed(va_list *args, format_length_t length) {
     switch (length) {
         case LENGTH_LONG:
             return va_arg(*args, long);
@@ -113,34 +94,20 @@ static int64_t read_signed(
     }
 }
 
-static bool dispatch_specifier(
-    char specifier,
-    format_length_t length,
-    va_list *args
-) {
+static bool dispatch_specifier(char specifier, format_length_t length, va_list *args) {
     switch (specifier) {
         case 'd':
         case 'i':
-            print_signed(
-                read_signed(args, length)
-            );
+            print_signed(read_signed(args, length));
             return true;
 
         case 'u':
-            print_unsigned(
-                read_unsigned(args, length),
-                10,
-                false
-            );
+            print_unsigned(read_unsigned(args, length), 10, false);
             return true;
 
         case 'x':
         case 'X':
-            print_unsigned(
-                read_unsigned(args, length),
-                16,
-                specifier == 'X'
-            );
+            print_unsigned(read_unsigned(args, length), 16, specifier == 'X');
             return true;
 
         case 's':
@@ -168,11 +135,7 @@ static bool dispatch_specifier(
 
             kprint("0x");
 
-            print_unsigned(
-                (uint64_t)(uintptr_t)pointer,
-                16,
-                false
-            );
+            print_unsigned((uint64_t)(uintptr_t)pointer, 16, false);
 
             return true;
         }
@@ -228,11 +191,7 @@ void kprintf(const char *format, ...) {
             break;
         }
 
-        if (!dispatch_specifier(
-                *format,
-                length,
-                &args
-            )) {
+        if (!dispatch_specifier(*format, length, &args)) {
             /*
              * Неподдерживаемый формат выводим
              * буквально и прекращаем форматирование:
@@ -251,5 +210,3 @@ void kprintf(const char *format, ...) {
 
     va_end(args);
 }
-
-

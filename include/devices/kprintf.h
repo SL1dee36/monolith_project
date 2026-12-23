@@ -20,8 +20,6 @@ void kprint(const char *str);
  * Модификаторы целочисленных форматов:
  * l, ll, z.
  */
-void kprintf(const char *format, ...)
-    __attribute__((format(printf, 1, 2)));
+void kprintf(const char *format, ...) __attribute__((format(printf, 1, 2)));
 
 #endif /* MONOLITH_DEVICES_KPRINTF_H */
-
