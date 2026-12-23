@@ -119,6 +119,39 @@ jobs:
           path: test.log
           retention-days: 14
 
+  documentation:
+    name: Doxygen Documentation
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install Doxygen and Graphviz
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y doxygen graphviz
+          doxygen --version
+
+      - name: Build and validate documentation
+        shell: bash
+        run: |
+          set -o pipefail
+          doxygen Doxyfile 2>&1 | tee doxygen.log
+          test -s docs/html/index.html
+
+      - name: Upload HTML documentation
+        uses: actions/upload-artifact@v4
+        with:
+          name: doxygen-html
+          path: docs/html/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload Doxygen log
+
   build-and-artifacts:
     name: Build Kernel, Smoke Test & Upload Artifacts
     runs-on: ubuntu-latest
