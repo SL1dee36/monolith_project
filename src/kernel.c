@@ -4,6 +4,7 @@
 #include <limine.h>
 
 #include "limine_reqs.h"
+#include "arch/acpi.h"
 #include "gdt/gdt.h"
 #include "idt/idt.h"
 #include "drivers/keyboard.h"
@@ -12,6 +13,10 @@
 #include "mm/heap.h"
 #include "mm/vmm.h"
 #include "drivers/fb.h"
+
+#include "devices/serial.h"
+#include "idt/pic.h"
+#include "devices/kprintf.h"
 
 /**
  * @brief
@@ -74,13 +79,28 @@ void kmain(void) {
     // Сначала своя GDT: IDT ссылается на её селектор кода (0x08),
     // и исключение до перехода на нашу таблицу попало бы в чужой сегмент.
     gdt_init();
+
+    serial_config_t serial_config = {.baud_rate = 115200u,
+                                     .data_bits = SERIAL_DATA_8B,
+                                     .stop_bits = SERIAL_STOP_1B,
+                                     .parity = SERIAL_PARITY_NONE};
+
+    if (serial_init(COM1, serial_config) != SIO_OK) {
+        kernel_panic("COM1 initialization failed", NULL);
+    }
+
     idt_init();
+    pic_init();
+    kprintf("[OK] PIC: remapped, all IRQs masked\n");
+
     (void)memmap_init();
     memmap_print_summary();
     (void)pmm_init();
     pmm_print_summary();
     (void)vmm_init();
     vmm_print_summary();
+    (void)acpi_init();
+    acpi_print_summary();
     (void)heap_init();
     heap_print_summary();
     keyboard_init();
