@@ -12,13 +12,14 @@
 #include "mm/pmm.h"
 #include "mm/heap.h"
 #include "mm/vmm.h"
-#include "drivers/fb.h"
 
 #include "devices/serial.h"
 #include "idt/pic.h"
 #include "devices/kprintf.h"
 
 #include "drivers/rtc.h"
+#include "drivers/framebuffer.h"
+#include "drivers/terminal.h"
 
 /**
  * @brief
@@ -106,17 +107,21 @@ void kmain(void) {
     (void)heap_init();
     heap_print_summary();
     keyboard_init();
-    fb_init();
-    if (fb_ready()) {
-        fb_clear(0x000000);
-        fb_fill_rect(100, 100, 200, 100, 0xFF0000);
-        fb_fill_rect(350, 100, 200, 100, 0x00FF00);
-        fb_fill_rect(600, 100, 150, 100, 0x0000FF);
-        fb_put_pixel(10, 10, 0xFFFFFF);
-    }
-    serial_print("[OK] Monolith kernel: ready\n");
-    interrupts_enable();
 
+    if (!fb_init()) {
+        kprint("[ERROR] Framebuffer initialization failed\n");
+    } else if (!terminal_init()) {
+        kprint("[ERROR] Terminal initialization failed\n");
+    } else {
+        kprintf("[OK] Framebuffer: %llux%llu\n", (unsigned long long)fb_get_width(),
+                (unsigned long long)fb_get_height());
+
+        kprint("[OK] Graphical terminal initialized\n");
+    }
+
+    kprint("[OK] Monolith kernel: ready\n");
+
+    interrupts_enable();
     rtc_datetime_t datetime;
 
     if (rtc_read_datetime(&datetime)) {

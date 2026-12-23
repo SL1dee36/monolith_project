@@ -1,5 +1,6 @@
 #include "devices/kprintf.h"
 #include "devices/serial.h"
+#include "drivers/terminal.h"
 
 #include <stdbool.h>
 #include <stdarg.h>
@@ -18,11 +19,17 @@ typedef struct {
 } format_options_t;
 
 void kputc(char c) {
+    /* Последовательный вывод. */
     if (c == '\n') {
         (void)serial_putc(COM1, '\r');
     }
 
     (void)serial_putc(COM1, c);
+
+    /* Графический вывод. */
+    if (terminal_is_initialized()) {
+        terminal_putc(c);
+    }
 }
 
 void kprint(const char *str) {
