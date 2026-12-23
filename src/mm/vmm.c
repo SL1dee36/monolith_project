@@ -104,6 +104,15 @@ static bool is_active_space(const vmm_space_t *space) {
     return space != NULL && space->pml4_phys != 0ULL && space->pml4_phys == active_pml4;
 }
 
+static bool table_is_empty(const uint64_t *table) {
+    for (size_t i = 0U; i < VMM_ENTRIES_PER_TABLE; i++) {
+        if ((table[i] & VMM_PAGE_PRESENT) != 0ULL) {
+            return false;
+        }
+    }
+    return true;
+}
+
 static bool get_or_alloc_table(uint64_t *parent_entry, uint64_t user_flag, uint64_t **out_table,
                                uint64_t *out_allocated_phys) {
     *out_allocated_phys = 0ULL;
@@ -268,7 +277,8 @@ bool vmm_unmap_page(vmm_space_t *space, uint64_t virt_addr) {
         return false;
     }
 
-    uint64_t pml4e = pml4[pml4_index(virt_addr)];
+    size_t i4 = pml4_index(virt_addr);
+    uint64_t pml4e = pml4[i4];
     if ((pml4e & VMM_PAGE_PRESENT) == 0ULL) {
         return false;
     }
@@ -278,7 +288,8 @@ bool vmm_unmap_page(vmm_space_t *space, uint64_t virt_addr) {
         return false;
     }
 
-    uint64_t pdpte = pdpt[pdpt_index(virt_addr)];
+    size_t i3 = pdpt_index(virt_addr);
+    uint64_t pdpte = pdpt[i3];
     if ((pdpte & VMM_PAGE_PRESENT) == 0ULL || (pdpte & VMM_PAGE_HUGE) != 0ULL) {
         return false;
     }
@@ -288,7 +299,8 @@ bool vmm_unmap_page(vmm_space_t *space, uint64_t virt_addr) {
         return false;
     }
 
-    uint64_t pde = pd[pd_index(virt_addr)];
+    size_t i2 = pd_index(virt_addr);
+    uint64_t pde = pd[i2];
     if ((pde & VMM_PAGE_PRESENT) == 0ULL || (pde & VMM_PAGE_HUGE) != 0ULL) {
         return false;
     }
@@ -304,6 +316,23 @@ bool vmm_unmap_page(vmm_space_t *space, uint64_t virt_addr) {
     }
 
     pt[i1] = 0ULL;
+
+    /* Сворачиваем опустевшие промежуточные таблицы (PT -> PD -> PDPT), не трогая сам PML4. */
+    if (table_is_empty(pt)) {
+        pd[i2] = 0ULL;
+        (void)pmm_free_frame(pde & VMM_PHYS_ADDR_MASK);
+
+        if (table_is_empty(pd)) {
+            pdpt[i3] = 0ULL;
+            (void)pmm_free_frame(pdpte & VMM_PHYS_ADDR_MASK);
+
+            if (table_is_empty(pdpt)) {
+                pml4[i4] = 0ULL;
+                (void)pmm_free_frame(pml4e & VMM_PHYS_ADDR_MASK);
+            }
+        }
+    }
+
     if (is_active_space(target)) {
         vmm_invlpg(virt_addr);
     }

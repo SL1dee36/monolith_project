@@ -184,8 +184,10 @@ static void test_oom_rollback_and_inactive_space(void) {
     vmm_space_t other_space = {.pml4_phys = other_pml4};
 
     uint64_t invlpg_before = mock_invlpg_calls;
+    uint64_t other_free_before = mock_free_frames;
     assert(vmm_map_page(&other_space, 0x400000ULL, 0x9000ULL, VMM_PAGE_USER | VMM_PAGE_WRITE));
     assert(mock_invlpg_calls == invlpg_before);
+    assert(mock_free_frames == other_free_before - 3ULL);
 
     uint64_t out_phys = 0ULL;
     uint64_t out_flags = 0ULL;
@@ -195,6 +197,7 @@ static void test_oom_rollback_and_inactive_space(void) {
 
     assert(vmm_unmap_page(&other_space, 0x400000ULL));
     assert(mock_invlpg_calls == invlpg_before);
+    assert(mock_free_frames == other_free_before); /* Пустые PT/PD/PDPT свернулись обратно в PMM */
 }
 
 int main(void) {
