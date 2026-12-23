@@ -7,8 +7,9 @@
 // Экспорт переменной ревизии протокола
 extern volatile uint64_t limine_base_revision[3];
 
-// Запросы карты памяти и HHDM для инициализации физической памяти
+// Запросы карты памяти, HHDM и framebuffer
 extern volatile struct limine_memmap_request limine_memmap_request;
 extern volatile struct limine_hhdm_request limine_hhdm_request;
+extern volatile struct limine_framebuffer_request framebuffer_request;
 
-#endif // LIMINE_REQS_H
+#endif // MONOLITH_KERNAL_LIMINE_REQS_H

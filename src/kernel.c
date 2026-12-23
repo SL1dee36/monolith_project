@@ -11,6 +11,7 @@
 #include "mm/pmm.h"
 #include "mm/heap.h"
 #include "mm/vmm.h"
+#include "drivers/fb.h"
 
 /**
  * @brief
@@ -89,10 +90,19 @@ void kmain(void) {
     (void)heap_init();
     heap_print_summary();
     keyboard_init();
+    fb_init();
+    if (fb_ready()) {
+        fb_clear(0x000000);
+        fb_fill_rect(100, 100, 200, 100, 0xFF0000);
+        fb_fill_rect(350, 100, 200, 100, 0x00FF00);
+        fb_fill_rect(600, 100, 150, 100, 0x0000FF);
+        fb_put_pixel(10, 10, 0xFFFFFF);
+    }
     serial_print("[OK] Monolith kernel: ready\n");
     interrupts_enable();
 
-    // Тест невалидной инструкцией, я честно говоря лучшебы поиграл в майнкрафт нежеле вот это всё
+    // Тест невалидной инструкцией, я честно говоря
+    // лучше бы поиграл в майнкрафт, нежели вот это всё
     // __asm__ volatile ("ud2");
 
     idle();
