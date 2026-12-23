@@ -10,20 +10,48 @@
 
 ```text
 monolith_project/
-├── config/                # Файлы конфигурации
-│   ├── limine.conf        # Конфигурационный файл загрузчика Limine
-│   └── linker.ld          # Скрипт компоновщика
+├── .github/workflows/
+│   └── ci.yml                 # Конвейер CI/CD (стиль, тесты, Doxygen, сборка и QEMU)
 │
-├── include/               # Публичные заголовочные файлы ядра
-│   └── limine_reqs.h      # Запросы к загрузчику Limine
+├── config/                    # Файлы конфигурации
+│   ├── limine.conf            # Конфигурационный файл загрузчика Limine
+│   └── linker.ld              # Скрипт компоновщика (higher-half ELF)
 │
-├── Makefile               # Скрипт сборки проекта
-├── README.md              # Документация и инструкция по запуску
+├── docs/                      # Документация проекта
+│   ├── manual/index.html      # HTML-справочник по ядру
+│   ├── idt.md                 # Описание таблицы прерываний IDT
+│   └── style_guide.md         # Руководство по стилю кода
 │
-└── src/                   # Исходные файлы ядра
-    ├── kernel.c           # Точка входа ядра (kmain)
-    └── limine_reqs.c      # Реализация запросов к загрузчику
-
+├── include/                   # Публичные заголовочные файлы ядра
+│   ├── arch/                  # ACPI и порты ввода-вывода (acpi.h, io.h)
+│   ├── devices/               # Устройства и отладка (kprintf.h, rdtsc.h, serial.h)
+│   ├── drivers/               # Драйверы (framebuffer.h, keyboard.h, pit.h, rtc.h, terminal.h)
+│   ├── fonts/                 # Растровый шрифт (font8x8_basic.h)
+│   ├── gdt/                   # Глобальная таблица дескрипторов (gdt.h)
+│   ├── idt/                   # Прерывания и контроллер PIC (idt.h, irq.h, pic.h)
+│   ├── lib/                   # Базовые библиотеки ядра (conv.h, string.h)
+│   ├── mm/                    # Управление памятью (heap.h, memmap.h, pmm.h, vmm.h)
+│   └── limine_reqs.h          # Запросы к загрузчику Limine
+│
+├── scripts/hooks/             # Git-хуки (pre-commit, commit-msg)
+│
+├── src/                       # Исходные файлы ядра
+│   ├── arch/                  # Парсер ACPI (acpi.c)
+│   ├── devices/               # kprintf.c, rdtsc.c, serial.c
+│   ├── drivers/               # framebuffer.c, keyboard.c, pit.c, rtc.c, terminal.c
+│   ├── gdt/                   # gdt.c, gdt.S
+│   ├── idt/                   # idt.c, idt.S, irq.c, pic.c
+│   ├── lib/                   # conv.c, string.c
+│   ├── mm/                    # heap.c, memmap.c, pmm.c, vmm.c
+│   ├── kernel.c               # Точка входа ядра (kmain)
+│   └── limine_reqs.c          # Реализация запросов к загрузчику
+│
+├── tests/                     # Хост-тесты GoogleTest и моки (tests.mk, test_*.cpp)
+├── Dockerfile                 # Сборка кросс-тулчейна x86_64-elf
+├── Doxyfile                   # Конфигурация генерации документации Doxygen
+├── debugging.md               # Инструкция по отладке ядра через GDB
+├── Makefile                   # Скрипт сборки, запуска в QEMU и тестирования
+└── README.md                  # Документация и инструкция по запуску
 ```
 
 ---
