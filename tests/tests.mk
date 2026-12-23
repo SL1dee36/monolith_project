@@ -15,10 +15,16 @@ GTEST_LIBS ?= $(shell pkg-config --libs gtest_main 2>/dev/null || echo '-lgtest_
 
 # Обычные C-тесты и тесты GoogleTest.
 C_TESTS := idt
-CPP_TESTS := conv string
+CPP_TESTS := conv string memmap
 string_SRC := src/lib/string.c
 idt_SRC := $(shell find src -name idt.c)
 conv_SRC := src/lib/conv.c
+memmap_SRC := src/mm/memmap.c
+
+# Заголовок Limine нужен только host-тестам memmap.
+TEST_LIMINE_DIR ?= external/limine
+TEST_LIMINE_HEADER := $(TEST_LIMINE_DIR)/limine.h
+
 
 TEST_BINS := $(addprefix $(TEST_BUILD)/test_,$(C_TESTS) $(CPP_TESTS))
 TEST_HDRS := $(shell find include -name '*.h')
@@ -57,3 +63,16 @@ $(CPP_TEST_OBJS): $(TEST_BUILD)/obj/test_%.o: tests/test_%.cpp $(TEST_HDRS)
 $(addprefix $(TEST_BUILD)/test_,$(CPP_TESTS)): $(TEST_BUILD)/test_%: $(TEST_BUILD)/obj/test_%.o $(TEST_BUILD)/obj/%.o
 	@mkdir -p $(@D)
 	$(HOSTCXX) $(TEST_SANFLAGS) $^ $(GTEST_LIBS) -pthread -o $@
+
+# Для host-тестов достаточно заголовка; сборка загрузчика не нужна.
+$(TEST_LIMINE_HEADER):
+	git clone --depth=1 --branch=v8.x-binary https://github.com/limine-bootloader/limine.git $(TEST_LIMINE_DIR)
+
+$(TEST_BUILD)/obj/memmap.o: TEST_CFLAGS += -I$(TEST_LIMINE_DIR)
+$(TEST_BUILD)/obj/test_memmap.o: TEST_CXXFLAGS += -I$(TEST_LIMINE_DIR)
+$(TEST_BUILD)/obj/memmap.o $(TEST_BUILD)/obj/test_memmap.o: $(TEST_LIMINE_HEADER)
+$(TEST_BUILD)/test_memmap: $(TEST_BUILD)/obj/conv.o
+
+.PHONY: test-memmap
+test-memmap: $(TEST_BUILD)/test_memmap
+	./$<
