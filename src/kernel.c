@@ -14,6 +14,10 @@
 #include "mm/vmm.h"
 #include "drivers/fb.h"
 
+#include "devices/serial.h"
+#include "idt/pic.h"
+#include "devices/kprintf.h"
+
 /**
  * @brief
  *  Вызывает полную и необратимую остановку процессора (Halt and Catch Fire).
@@ -81,7 +85,20 @@ void kmain(void) {
     // Сначала своя GDT: IDT ссылается на её селектор кода (0x08),
     // и исключение до перехода на нашу таблицу попало бы в чужой сегмент.
     gdt_init();
+
+    serial_config_t serial_config = {.baud_rate = 115200u,
+                                     .data_bits = SERIAL_DATA_8B,
+                                     .stop_bits = SERIAL_STOP_1B,
+                                     .parity = SERIAL_PARITY_NONE};
+
+    if (serial_init(COM1, serial_config) != SIO_OK) {
+        kernel_panic("COM1 initialization failed", NULL);
+    }
+
     idt_init();
+    pic_init();
+    kprintf("[OK] PIC: remapped, all IRQs masked\n");
+
     (void)memmap_init();
     memmap_print_summary();
     (void)pmm_init();
