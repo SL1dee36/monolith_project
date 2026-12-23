@@ -63,16 +63,6 @@ static inline uint8_t inb(uint16_t port) {
     return ret;
 }
 
-static inline void serial_init(void) {
-    outb(0x3F8 + 1, 0x00);
-    outb(0x3F8 + 3, 0x80);
-    outb(0x3F8 + 0, 0x01);
-    outb(0x3F8 + 1, 0x00);
-    outb(0x3F8 + 3, 0x03);
-    outb(0x3F8 + 2, 0xC7);
-    outb(0x3F8 + 4, 0x0B);
-}
-
 static void serial_putc(char c) {
     while ((inb(0x3F8 + 5) & 0x20) == 0) {
     }
@@ -280,5 +270,4 @@ void idt_init(void) {
     irq_init();
 
     serial_puts("[OK] IDT: 256 descriptors initialized\n");
-    serial_puts("[OK] PIC: remapped, all IRQs masked\n");
 }

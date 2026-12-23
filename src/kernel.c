@@ -96,6 +96,7 @@ void kmain(void) {
 
     idt_init();
     pic_init();
+    kprintf("[OK] PIC: remapped, all IRQs masked\n");
 
     (void)memmap_init();
     memmap_print_summary();
