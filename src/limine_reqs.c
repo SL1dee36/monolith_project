@@ -16,11 +16,11 @@ __attribute__((used,
                section(".requests"))) volatile struct limine_hhdm_request limine_hhdm_request = {
     .id = LIMINE_HHDM_REQUEST, .revision = 0, .response = NULL};
 
-// framebuffer_request 
+// framebuffer_request
 volatile struct limine_framebuffer_request framebuffer_request = {
     .id = LIMINE_FRAMEBUFFER_REQUEST,
     .revision = 0,
-    .response = NULL
+    .response = NULL,
 };
 
 // Маркер конца
