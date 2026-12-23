@@ -186,9 +186,9 @@ static void keyboard_push(uint8_t scancode) {
     bool shift_pressed = left_shift_pressed || right_shift_pressed;
     char ch = 0;
     if (code < 128) {
-        bool is_letter = (code >= 0x10 && code <= 0x19) ||  /* q..p */
-                         (code >= 0x1E && code <= 0x26) ||  /* a..l */
-                         (code >= 0x2C && code <= 0x32);    /* z..m */
+        bool is_letter = (code >= 0x10 && code <= 0x19) || /* q..p */
+                         (code >= 0x1E && code <= 0x26) || /* a..l */
+                         (code >= 0x2C && code <= 0x32);   /* z..m */
 
         bool use_shift = shift_pressed;
         if (is_letter) {
