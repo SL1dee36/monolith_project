@@ -9,6 +9,7 @@
 #include "mm/pmm.h"
 
 #define VMM_ENTRIES_PER_TABLE 512ULL
+#define VMM_KERNEL_PML4_START 256U
 #define VMM_INDEX_MASK 0x1FFULL
 #define VMM_PHYS_ADDR_MASK 0x000FFFFFFFFFF000ULL
 #define VMM_PTE_FLAGS_MASK 0x8000000000000FFFULL
@@ -187,6 +188,233 @@ vmm_space_t *vmm_get_kernel_space(void) {
         return NULL;
     }
     return &vmm_kernel_space;
+}
+
+static void destroy_table_recursive(uint64_t table_phys, int level, bool free_leaf_frames) {
+    uint64_t *table = phys_to_table(table_phys);
+    if (table == NULL) {
+        return;
+    }
+
+    for (size_t i = 0U; i < (size_t)VMM_ENTRIES_PER_TABLE; ++i) {
+        uint64_t entry = table[i];
+        if ((entry & VMM_PAGE_PRESENT) == 0ULL) {
+            continue;
+        }
+        if (level == 1) {
+            if (free_leaf_frames) {
+                (void)pmm_free_frame(entry & VMM_PHYS_ADDR_MASK);
+            }
+        } else if ((entry & VMM_PAGE_HUGE) == 0ULL) {
+            destroy_table_recursive(entry & VMM_PHYS_ADDR_MASK, level - 1, free_leaf_frames);
+        }
+    }
+
+    (void)pmm_free_frame(table_phys & VMM_PHYS_ADDR_MASK);
+}
+
+static void destroy_lower_half(uint64_t pml4_phys, bool free_leaf_frames) {
+    uint64_t *pml4 = phys_to_table(pml4_phys);
+    if (pml4 != NULL) {
+        for (size_t i = 0U; i < VMM_KERNEL_PML4_START; ++i) {
+            uint64_t entry = pml4[i];
+            if ((entry & VMM_PAGE_PRESENT) != 0ULL) {
+                destroy_table_recursive(entry & VMM_PHYS_ADDR_MASK, 3, free_leaf_frames);
+                pml4[i] = 0ULL;
+            }
+        }
+    }
+    (void)pmm_free_frame(pml4_phys & VMM_PHYS_ADDR_MASK);
+}
+
+static bool clone_pt(const uint64_t *src_pt, uint64_t *dst_pt) {
+    for (size_t i = 0U; i < (size_t)VMM_ENTRIES_PER_TABLE; ++i) {
+        uint64_t entry = src_pt[i];
+        if ((entry & VMM_PAGE_PRESENT) == 0ULL) {
+            continue;
+        }
+
+        const uint64_t *src_page = phys_to_table(entry);
+        uint64_t new_phys = pmm_alloc_frame();
+        uint64_t *dst_page = (new_phys != 0ULL) ? phys_to_table(new_phys) : NULL;
+        if (src_page == NULL || new_phys == 0ULL || dst_page == NULL) {
+            if (new_phys != 0ULL) {
+                (void)pmm_free_frame(new_phys);
+            }
+            for (size_t j = 0U; j < i; ++j) {
+                if ((dst_pt[j] & VMM_PAGE_PRESENT) != 0ULL) {
+                    (void)pmm_free_frame(dst_pt[j] & VMM_PHYS_ADDR_MASK);
+                    dst_pt[j] = 0ULL;
+                }
+            }
+            return false;
+        }
+
+        (void)kmemcpy(dst_page, src_page, (size_t)VMM_PAGE_SIZE);
+        dst_pt[i] = (new_phys & VMM_PHYS_ADDR_MASK) | (entry & VMM_PTE_FLAGS_MASK);
+    }
+    return true;
+}
+
+static bool clone_table_level(const uint64_t *src_table, uint64_t *dst_table, int level) {
+    for (size_t i = 0U; i < (size_t)VMM_ENTRIES_PER_TABLE; ++i) {
+        uint64_t entry = src_table[i];
+        if ((entry & VMM_PAGE_PRESENT) == 0ULL) {
+            continue;
+        }
+        if ((entry & VMM_PAGE_HUGE) != 0ULL) {
+            for (size_t j = 0U; j < i; ++j) {
+                if ((dst_table[j] & VMM_PAGE_PRESENT) != 0ULL) {
+                    destroy_table_recursive(dst_table[j] & VMM_PHYS_ADDR_MASK, level - 1, true);
+                    dst_table[j] = 0ULL;
+                }
+            }
+            return false;
+        }
+
+        const uint64_t *src_child = phys_to_table(entry);
+        uint64_t child_phys = pmm_alloc_frame();
+        uint64_t *dst_child = (child_phys != 0ULL) ? phys_to_table(child_phys) : NULL;
+        bool ok = false;
+
+        if (src_child != NULL && child_phys != 0ULL && dst_child != NULL) {
+            (void)kmemset(dst_child, 0, (size_t)VMM_PAGE_SIZE);
+            ok = (level == 2) ? clone_pt(src_child, dst_child)
+                              : clone_table_level(src_child, dst_child, level - 1);
+        }
+
+        if (!ok) {
+            if (child_phys != 0ULL) {
+                (void)pmm_free_frame(child_phys);
+            }
+            for (size_t j = 0U; j < i; ++j) {
+                if ((dst_table[j] & VMM_PAGE_PRESENT) != 0ULL) {
+                    destroy_table_recursive(dst_table[j] & VMM_PHYS_ADDR_MASK, level - 1, true);
+                    dst_table[j] = 0ULL;
+                }
+            }
+            return false;
+        }
+
+        dst_table[i] = (child_phys & VMM_PHYS_ADDR_MASK) | (entry & VMM_PTE_FLAGS_MASK);
+    }
+    return true;
+}
+
+bool vmm_create_space(vmm_space_t *out_space) {
+    if (vmm_status != VMM_OK || out_space == NULL) {
+        return false;
+    }
+
+    const uint64_t *kernel_pml4 = phys_to_table(vmm_kernel_space.pml4_phys);
+    if (kernel_pml4 == NULL) {
+        return false;
+    }
+
+    uint64_t new_pml4_phys = pmm_alloc_frame();
+    if (new_pml4_phys == 0ULL) {
+        return false;
+    }
+
+    uint64_t *new_pml4 = phys_to_table(new_pml4_phys);
+    if (new_pml4 == NULL) {
+        (void)pmm_free_frame(new_pml4_phys);
+        return false;
+    }
+
+    (void)kmemset(new_pml4, 0, (size_t)VMM_PAGE_SIZE);
+    for (size_t i = VMM_KERNEL_PML4_START; i < (size_t)VMM_ENTRIES_PER_TABLE; ++i) {
+        new_pml4[i] = kernel_pml4[i];
+    }
+
+    out_space->pml4_phys = new_pml4_phys & VMM_PHYS_ADDR_MASK;
+    return true;
+}
+
+void vmm_destroy_space(vmm_space_t *space) {
+    if (vmm_status != VMM_OK || space == NULL || space->pml4_phys == 0ULL) {
+        return;
+    }
+    if (space->pml4_phys == vmm_kernel_space.pml4_phys || is_active_space(space)) {
+        return;
+    }
+
+    destroy_lower_half(space->pml4_phys, false);
+    space->pml4_phys = 0ULL;
+}
+
+bool vmm_clone_space(const vmm_space_t *src, vmm_space_t *out_dst) {
+    if (vmm_status != VMM_OK || out_dst == NULL) {
+        return false;
+    }
+
+    const vmm_space_t *source = resolve_const_space(src);
+    if (source->pml4_phys == 0ULL) {
+        return false;
+    }
+
+    const uint64_t *src_pml4 = phys_to_table(source->pml4_phys);
+    if (src_pml4 == NULL) {
+        return false;
+    }
+
+    vmm_space_t dst = {0ULL};
+    if (!vmm_create_space(&dst)) {
+        return false;
+    }
+
+    uint64_t *dst_pml4 = phys_to_table(dst.pml4_phys);
+    if (dst_pml4 == NULL) {
+        (void)pmm_free_frame(dst.pml4_phys);
+        return false;
+    }
+
+    for (size_t i = 0U; i < VMM_KERNEL_PML4_START; ++i) {
+        uint64_t entry = src_pml4[i];
+        if ((entry & VMM_PAGE_PRESENT) == 0ULL) {
+            continue;
+        }
+
+        const uint64_t *src_pdpt = phys_to_table(entry);
+        uint64_t pdpt_phys = pmm_alloc_frame();
+        uint64_t *dst_pdpt = (pdpt_phys != 0ULL) ? phys_to_table(pdpt_phys) : NULL;
+        bool ok = false;
+
+        if (src_pdpt != NULL && pdpt_phys != 0ULL && dst_pdpt != NULL) {
+            (void)kmemset(dst_pdpt, 0, (size_t)VMM_PAGE_SIZE);
+            ok = clone_table_level(src_pdpt, dst_pdpt, 3);
+        }
+
+        if (!ok) {
+            if (pdpt_phys != 0ULL) {
+                (void)pmm_free_frame(pdpt_phys);
+            }
+            destroy_lower_half(dst.pml4_phys, true);
+            return false;
+        }
+
+        dst_pml4[i] = (pdpt_phys & VMM_PHYS_ADDR_MASK) | (entry & VMM_PTE_FLAGS_MASK);
+    }
+
+    *out_dst = dst;
+    return true;
+}
+
+bool vmm_switch_space(const vmm_space_t *space) {
+    if (vmm_status != VMM_OK) {
+        return false;
+    }
+
+    const vmm_space_t *target = resolve_const_space(space);
+    if (target->pml4_phys == 0ULL || !is_page_aligned(target->pml4_phys)) {
+        return false;
+    }
+
+    uint64_t current_cr3 = read_cr3();
+    if ((current_cr3 & VMM_PHYS_ADDR_MASK) != target->pml4_phys) {
+        write_cr3((current_cr3 & ~VMM_PHYS_ADDR_MASK) | (target->pml4_phys & VMM_PHYS_ADDR_MASK));
+    }
+    return true;
 }
 
 void vmm_invlpg(uint64_t virt_addr) {
