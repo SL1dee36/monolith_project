@@ -9,6 +9,7 @@
 #include "drivers/keyboard.h"
 #include "mm/memmap.h"
 #include "mm/pmm.h"
+#include "mm/heap.h"
 
 /**
  * @brief
@@ -82,6 +83,8 @@ void kmain(void) {
     memmap_print_summary();
     (void)pmm_init();
     pmm_print_summary();
+    (void)heap_init();
+    heap_print_summary();
     keyboard_init();
     serial_print("[OK] Monolith kernel: ready\n");
     interrupts_enable();
