@@ -30,6 +30,7 @@ template <std::size_t N>
 void ExpectCanary(const std::array<char, N>& buffer,
                   std::size_t begin,
                   std::size_t end) {
+    // Сначала проверяем границы самого вспомогательного тестового обхода.
     ASSERT_LE(begin, end);
     ASSERT_LE(end, N);
     for (std::size_t i = begin; i < end; ++i) {
@@ -40,6 +41,7 @@ void ExpectCanary(const std::array<char, N>& buffer,
 
 // Эталонное HEX-преобразование средствами стандартной библиотеки.
 std::string ExpectedHex(std::uint64_t value) {
+    // Формат задаёт префикс 0x и прописные цифры без дополнения нулями.
     char buffer[CONV_HEX_STR_MAX] = {};
     std::snprintf(buffer, sizeof(buffer), "0x%llX",
                   static_cast<unsigned long long>(value));
@@ -72,6 +74,7 @@ TEST_P(ConvU64ToHexTest, ConvertsValueAndReturnsLengthWithoutNullTerminator) {
     std::array<char, CONV_HEX_STR_MAX + 8> buffer;
     FillCanary(buffer);
 
+    // Каждый набор параметров выполняется как отдельный экземпляр GoogleTest.
     const auto& param = GetParam();
     const std::size_t length =
         conv_u64_to_hex(param.value, buffer.data(), buffer.size());
@@ -94,18 +97,23 @@ INSTANTIATE_TEST_SUITE_P(
         U64HexCase{1, "0x1"},
         U64HexCase{9, "0x9"},
         U64HexCase{10, "0xA"},
+        // Граница одной HEX-цифры: следующее значение требует уже двух цифр.
         U64HexCase{15, "0xF"},
         U64HexCase{16, "0x10"},
+        // Переход через границу байта проверяет перенос в следующий разряд.
         U64HexCase{255, "0xFF"},
         U64HexCase{256, "0x100"},
         U64HexCase{0xFFF32AAULL, "0xFFF32AA"},
         U64HexCase{0xDEADBEEFULL, "0xDEADBEEF"},
+        // Старший нулевой полубайт не должен появляться в строке.
         U64HexCase{0x0123456789ABCDEFULL, "0x123456789ABCDEF"},
+        // Установленный бит 63 не должен интерпретироваться как знак.
         U64HexCase{0x8000000000000000ULL, "0x8000000000000000"},
         U64HexCase{0xFFFFFFFF00000000ULL, "0xFFFFFFFF00000000"},
         U64HexCase{std::numeric_limits<std::uint64_t>::max(),
                    "0xFFFFFFFFFFFFFFFF"}),
     [](const testing::TestParamInfo<U64HexCase>& info) {
+        // Индекс обеспечивает допустимое и уникальное имя параметризованного теста.
         return "Case" + std::to_string(info.index);
     });
 
@@ -176,6 +184,7 @@ TEST(ConvU64ToHex, MaximumValueRequiresNineteenBytes) {
 
 // Перебираем все ненулевые недостаточные размеры буфера для UINT64_MAX.
 TEST(ConvU64ToHex, EverySmallBufferSizeFailsSafely) {
+    // Физический буфер больше переданного размера: проверяем соблюдение лимита API.
     for (std::size_t size = 1; size < 19; ++size) {
         std::array<char, 24> buffer;
         FillCanary(buffer);
@@ -191,6 +200,7 @@ TEST(ConvU64ToHex, EverySmallBufferSizeFailsSafely) {
 
 // Сравниваем результат с snprintf для различных битовых комбинаций.
 TEST(ConvU64ToHex, MatchesStandardFormattingForBitPatterns) {
+    // Набор включает границы разрядности и характерные битовые комбинации.
     const std::array<std::uint64_t, 12> values = {
         0ULL, 1ULL, 2ULL, 0xAAAAAAAAAAAAAAAAULL,
         0x5555555555555555ULL, 0x8000000000000001ULL,
@@ -228,6 +238,7 @@ TEST_P(ConvU64ToDecTest, ConvertsValueAndReturnsLengthWithoutNullTerminator) {
     std::array<char, CONV_DEC_STR_MAX + 8> buffer;
     FillCanary(buffer);
 
+    // Каждый набор параметров выполняется как отдельный экземпляр GoogleTest.
     const auto& param = GetParam();
     const std::size_t length =
         conv_u64_to_dec(param.value, buffer.data(), buffer.size());
@@ -250,14 +261,17 @@ INSTANTIATE_TEST_SUITE_P(
         U64DecCase{1, "1"},
         U64DecCase{9, "9"},
         U64DecCase{10, "10"},
+        // Пары 99/100 и 999/1000 проверяют увеличение числа десятичных цифр.
         U64DecCase{99, "99"},
         U64DecCase{100, "100"},
         U64DecCase{999, "999"},
         U64DecCase{1000, "1000"},
         U64DecCase{1234567890ULL, "1234567890"},
         U64DecCase{1000000000000000000ULL, "1000000000000000000"},
+        // Максимум uint64_t нельзя корректно представить через знаковый int64_t.
         U64DecCase{18446744073709551615ULL, "18446744073709551615"}),
     [](const testing::TestParamInfo<U64DecCase>& info) {
+        // Индекс обеспечивает допустимое и уникальное имя параметризованного теста.
         return "Case" + std::to_string(info.index);
     });
 
@@ -313,6 +327,7 @@ TEST(ConvU64ToDec, MaximumValueRequiresTwentyOneBytes) {
 
 // Перебираем все ненулевые недостаточные размеры буфера для UINT64_MAX.
 TEST(ConvU64ToDec, EverySmallBufferSizeFailsSafely) {
+    // Физический буфер больше переданного размера: проверяем соблюдение лимита API.
     for (std::size_t size = 1; size < 21; ++size) {
         std::array<char, 24> buffer;
         FillCanary(buffer);
@@ -328,6 +343,7 @@ TEST(ConvU64ToDec, EverySmallBufferSizeFailsSafely) {
 
 // Сравниваем преобразование с независимым эталоном std::to_string.
 TEST(ConvU64ToDec, MatchesStdToStringForBoundaryValues) {
+    // Набор включает границы разрядности и характерные битовые комбинации.
     const std::array<std::uint64_t, 12> values = {
         0ULL, 1ULL, 9ULL, 10ULL, 99ULL, 100ULL,
         999ULL, 1000ULL, 999999999ULL,
@@ -364,6 +380,7 @@ TEST_P(ConvI64ToDecTest, ConvertsValueAndReturnsLengthWithoutNullTerminator) {
     std::array<char, CONV_DEC_STR_MAX + 8> buffer;
     FillCanary(buffer);
 
+    // Каждый набор параметров выполняется как отдельный экземпляр GoogleTest.
     const auto& param = GetParam();
     const std::size_t length =
         conv_i64_to_dec(param.value, buffer.data(), buffer.size());
@@ -397,9 +414,11 @@ INSTANTIATE_TEST_SUITE_P(
         I64DecCase{-1234567890LL, "-1234567890"},
         I64DecCase{std::numeric_limits<std::int64_t>::max(),
                    "9223372036854775807"},
+        // Модуль INT64_MIN на единицу больше INT64_MAX; обычное отрицание опасно.
         I64DecCase{std::numeric_limits<std::int64_t>::min(),
                    "-9223372036854775808"}),
     [](const testing::TestParamInfo<I64DecCase>& info) {
+        // Индекс обеспечивает допустимое и уникальное имя параметризованного теста.
         return "Case" + std::to_string(info.index);
     });
 
@@ -427,9 +446,11 @@ TEST(ConvI64ToDec, PositiveOneNeedsTwoBytes) {
 // Для отрицательной единицы нужны знак, цифра и терминатор.
 TEST(ConvI64ToDec, NegativeOneNeedsThreeBytes) {
     std::array<char, 3> buffer{};
+    // Двух байтов хватает на знак и цифру, но не на терминатор.
     EXPECT_EQ(0u, conv_i64_to_dec(-1, buffer.data(), 2));
     EXPECT_EQ('\0', buffer[0]);
 
+    // Возвращаемая длина включает минус, но исключает NUL.
     EXPECT_EQ(2u, conv_i64_to_dec(-1, buffer.data(), 3));
     EXPECT_STREQ("-1", buffer.data());
 }
@@ -477,6 +498,7 @@ TEST(ConvI64ToDec, Int64MaxRequiresTwentyBytes) {
 
 // Перебираем недостаточные размеры для INT64_MIN, включая место под знак.
 TEST(ConvI64ToDec, EverySmallBufferSizeFailsSafelyForInt64Min) {
+    // Физический буфер больше переданного размера: проверяем соблюдение лимита API.
     for (std::size_t size = 1; size < 21; ++size) {
         std::array<char, 24> buffer;
         FillCanary(buffer);
@@ -492,6 +514,7 @@ TEST(ConvI64ToDec, EverySmallBufferSizeFailsSafelyForInt64Min) {
 
 // Перебираем недостаточные размеры для INT64_MAX.
 TEST(ConvI64ToDec, EverySmallBufferSizeFailsSafelyForInt64Max) {
+    // Физический буфер больше переданного размера: проверяем соблюдение лимита API.
     for (std::size_t size = 1; size < 20; ++size) {
         std::array<char, 24> buffer;
         FillCanary(buffer);
@@ -507,6 +530,7 @@ TEST(ConvI64ToDec, EverySmallBufferSizeFailsSafelyForInt64Max) {
 
 // Сравниваем преобразование с независимым эталоном std::to_string.
 TEST(ConvI64ToDec, MatchesStdToStringForBoundaryValues) {
+    // Сравниваем оба знака на границах десятичных разрядов и минимуме int64_t.
     const std::array<std::int64_t, 14> values = {
         0, 1, -1, 9, -9, 10, -10, 99, -99,
         100, -100, 1234567890LL, -1234567890LL,
@@ -527,6 +551,7 @@ TEST(ConvI64ToDec, MatchesStdToStringForBoundaryValues) {
 
 // Проверяем переход между отрицательными числами, нулём и положительными числами.
 TEST(ConvI64ToDec, HandlesValuesAroundZero) {
+    // Проверяем смену знака и отсутствие представления отрицательного нуля.
     const std::array<std::int64_t, 7> values = {
         -3, -2, -1, 0, 1, 2, 3
     };

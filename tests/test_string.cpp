@@ -16,6 +16,7 @@ namespace {
 // Для функций сравнения важен знак результата, а не его величина.
 int Sign(int value) { return (value > 0) - (value < 0); }
 
+// Сторожевой байт отличает нетронутые участки буфера от записанных данных.
 constexpr std::uint8_t kCanary = 0x7E;
 
 // kstrlen -------------------------------------------------------------------
@@ -28,6 +29,7 @@ TEST_P(KstrlenTest, ReturnsLength) {
     EXPECT_EQ(GetParam().length, kstrlen(GetParam().text));
 }
 
+// Включаем встроенный NUL, старшие байты и расширенный контракт для nullptr.
 INSTANTIATE_TEST_SUITE_P(Inputs, KstrlenTest, testing::Values(
     LengthCase{"", 0}, LengthCase{"monolith", 8}, LengthCase{"a", 1},
     LengthCase{"a\0b", 1}, LengthCase{"\0abc", 0},
@@ -37,6 +39,7 @@ INSTANTIATE_TEST_SUITE_P(Inputs, KstrlenTest, testing::Values(
 // Проверяем длинную строку и отсутствие изменений исходных данных.
 TEST(Kstrlen, LongString) {
     std::string text(4096, 'x');
+    // Копия позволяет проверить, что вычисление длины не изменяет строку.
     const auto original = text;
     EXPECT_EQ(std::strlen(text.c_str()), kstrlen(text.c_str()));
     EXPECT_EQ(original, text);
@@ -65,6 +68,7 @@ TEST_P(KstrcmpTest, LexicographicOrder) {
     }
 }
 
+// Старшие байты выявляют ошибочное сравнение через знаковый char.
 INSTANTIATE_TEST_SUITE_P(Inputs, KstrcmpTest, testing::Values(
     CompareCase{"", "", 0}, CompareCase{"abc", "abc", 0},
     CompareCase{"abc", "abd", -1}, CompareCase{"ab", "abc", -1},
@@ -78,6 +82,7 @@ INSTANTIATE_TEST_SUITE_P(Inputs, KstrcmpTest, testing::Values(
 TEST(Kstrcmp, SamePointerAndLongPrefix) {
     std::string a(4096, 'a');
     auto b = a;
+    // Различие находится в последнем символе после длинного общего префикса.
     b.back() = 'b';
     EXPECT_EQ(0, kstrcmp(a.c_str(), a.c_str()));
     EXPECT_LT(kstrcmp(a.c_str(), b.c_str()), 0);
@@ -99,6 +104,7 @@ TEST_P(KstrncmpTest, BoundedOrder) {
     }
 }
 
+// Проверяем границу n, ранний NUL и приоритет нулевой длины над nullptr.
 INSTANTIATE_TEST_SUITE_P(Inputs, KstrncmpTest, testing::Values(
     BoundedCase{"abcdef", "abcxyz", 3, 0},
     BoundedCase{"abcdef", "abcxyz", 4, -1},
@@ -110,6 +116,7 @@ INSTANTIATE_TEST_SUITE_P(Inputs, KstrncmpTest, testing::Values(
 
 // Ровно n доступных байт без '\0': чтение следующего байта недопустимо.
 TEST(Kstrncmp, NonTerminatedArrays) {
+    // Массивы намеренно не содержат терминатора; ASan может выявить лишнее чтение.
     const char a[] = {'a', 'b', 'c'};
     const char b[] = {'a', 'b', 'c'};
     const char c[] = {'a', 'b', 'd'};
@@ -135,18 +142,21 @@ TEST_P(KmemsetTest, MatchesStandardAndPreservesGuards) {
     std::array<std::uint8_t, 16> actual;
     actual.fill(kCanary);
     auto expected = actual;
+    // Эталон меняет только внутренние восемь байтов, оставляя защитные края.
     std::memset(expected.data() + 3, GetParam(), 8);
     EXPECT_EQ(static_cast<void*>(actual.data() + 3),
               kmemset(actual.data() + 3, GetParam(), 8));
     EXPECT_EQ(expected, actual);
 }
 
+// Значения вне диапазона байта проверяют преобразование к unsigned char.
 INSTANTIATE_TEST_SUITE_P(ByteValues, KmemsetTest,
     testing::Values(0, 1, 0xAA, 0xFF, 0x100, 0x1AB, -1, -128));
 
 // Проверяем все длины, включая нулевую и полный размер буфера.
 TEST(Kmemset, AllLengths) {
     for (std::size_t n = 0; n <= 32; ++n) {
+        // При ошибке GoogleTest укажет конкретную проверяемую длину.
         SCOPED_TRACE(n);
         std::array<std::uint8_t, 32> actual;
         actual.fill(kCanary);
@@ -172,6 +182,7 @@ TEST(Kmemcpy, BinaryDataAndGuards) {
     std::array<std::uint8_t, 16> dst;
     dst.fill(kCanary);
     auto expected = dst;
+    // Сравниваем весь буфер, включая байты до и после целевого диапазона.
     std::memcpy(expected.data() + 3, src.data(), src.size());
     EXPECT_EQ(static_cast<void*>(dst.data() + 3),
               kmemcpy(dst.data() + 3, src.data(), src.size()));
@@ -182,9 +193,11 @@ TEST(Kmemcpy, BinaryDataAndGuards) {
 // Все размеры копирования, включая ноль, с проверкой всего буфера.
 TEST(Kmemcpy, AllLengths) {
     std::array<std::uint8_t, 64> src{};
+    // Различные значения позволяют заметить перестановку или пропуск байтов.
     for (std::size_t i = 0; i < src.size(); ++i) src[i] = static_cast<std::uint8_t>(i);
     const auto original = src;
     for (std::size_t n = 0; n <= src.size(); ++n) {
+        // При ошибке GoogleTest укажет конкретную проверяемую длину.
         SCOPED_TRACE(n);
         std::array<std::uint8_t, 66> dst;
         dst.fill(kCanary);
@@ -200,6 +213,7 @@ TEST(Kmemcpy, AllLengths) {
 TEST(Kmemcpy, NullArguments) {
     std::array<std::uint8_t, 4> dst{1, 2, 3, 4};
     const auto original = dst;
+    // Контракт ядра для nullptr проверяем отдельно от стандартной memcpy.
     EXPECT_EQ(nullptr, kmemcpy(nullptr, dst.data(), 4));
     EXPECT_EQ(static_cast<void*>(dst.data()), kmemcpy(dst.data(), nullptr, 4));
     EXPECT_EQ(nullptr, kmemcpy(nullptr, nullptr, 4));
@@ -212,6 +226,7 @@ TEST(Kmemcpy, NullArguments) {
 // Сдвиг влево с копированием завершающего нулевого байта.
 TEST(Kmemmove, OverlapLeft) {
     char buf[10] = "abcdef";
+    // Пятый копируемый байт — NUL, поэтому результат становится строкой cdef.
     EXPECT_EQ(static_cast<void*>(buf), kmemmove(buf, buf + 2, 5));
     EXPECT_STREQ("cdef", buf);
 }
@@ -219,6 +234,7 @@ TEST(Kmemmove, OverlapLeft) {
 // Сдвиг вправо не должен уничтожать ещё не прочитанные байты.
 TEST(Kmemmove, OverlapRight) {
     char buf[10] = "abcdef";
+    // Перекрытие требует сохранения исходных байтов до их перезаписи.
     EXPECT_EQ(static_cast<void*>(buf + 2), kmemmove(buf + 2, buf, 4));
     EXPECT_STREQ("ababcd", buf);
 }
@@ -229,12 +245,15 @@ TEST(Kmemmove, AllOffsetsAndLengths) {
     constexpr std::size_t size = 12;
     for (std::size_t src = 0; src < size; ++src) {
         for (std::size_t dst = 0; dst < size; ++dst) {
+            // Ограничиваем длину остатком обеих областей, чтобы сам тест был корректен.
             for (std::size_t n = 0; n <= size - src && n <= size - dst; ++n) {
                 SCOPED_TRACE(testing::Message() << "src=" << src << " dst=" << dst << " n=" << n);
                 std::array<std::uint8_t, size + 2> actual{};
+                // По одному защитному байту с каждой стороны рабочей области.
                 actual.front() = actual.back() = kCanary;
                 for (std::size_t i = 0; i < size; ++i) actual[i + 1] = static_cast<std::uint8_t>(i * 23);
                 auto expected = actual;
+                // Стандартная memmove служит эталоном и для перекрывающихся областей.
                 std::memmove(expected.data() + 1 + dst, expected.data() + 1 + src, n);
                 EXPECT_EQ(static_cast<void*>(actual.data() + 1 + dst),
                           kmemmove(actual.data() + 1 + dst, actual.data() + 1 + src, n));
@@ -276,6 +295,7 @@ TEST(Kmemcmp, BinaryData) {
     EXPECT_EQ(0, kmemcmp(a, a, 4));
     EXPECT_LT(kmemcmp(a, c, 4), 0);
     EXPECT_GT(kmemcmp(c, a, 4), 0);
+    // Различие в третьем байте не входит в первые два сравниваемых байта.
     EXPECT_EQ(0, kmemcmp(a, c, 2));
     EXPECT_EQ(0, kmemcmp(a, c, 0));
 }
@@ -298,8 +318,10 @@ TEST(Kmemcmp, FirstDifferenceAndAllLengths) {
     a.fill(0x80);
     for (std::size_t pos = 0; pos < a.size(); ++pos) {
         auto b = a;
+        // Первое различие задаёт порядок; следующее намеренно имеет обратный знак.
         b[pos] = 0x81;
         if (pos + 1 < b.size()) b[pos + 1] = 0;
+        // До включения позиции pos в диапазон массивы должны считаться равными.
         for (std::size_t n = 0; n <= a.size(); ++n) {
             SCOPED_TRACE(testing::Message() << "pos=" << pos << " n=" << n);
             EXPECT_EQ(Sign(std::memcmp(a.data(), b.data(), n)), Sign(kmemcmp(a.data(), b.data(), n)));
