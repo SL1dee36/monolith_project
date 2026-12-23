@@ -25,7 +25,7 @@ endif
 # По умолчанию связываем тест с одноимённым модулем ядра.
 # Для модулей с дополнительными зависимостями задайте name_SRC явно.
 # Зависимости host-тестов кучи.
-heap_SRC := src/mm/heap.c src/lib/conv.c src/lib/string.c
+heap_SRC := src/mm/heap.c
 
 $(foreach t,$(C_TESTS) $(CPP_TESTS),$(eval $(t)_SRC ?= $(shell find src -name '$(t).c')))
 
@@ -99,7 +99,10 @@ test-pmm: $(TEST_BUILD)/test_pmm
 	./$<
 
 # Host-режим кучи: без привилегированных инструкций процессора.
-$(TEST_BUILD)/test_heap: TEST_CFLAGS += -DMONOLITH_HOST_TEST
+$(TEST_BUILD)/obj/heap.o: TEST_CFLAGS += -DMONOLITH_HOST_TEST
+ifneq ($(filter heap,$(CPP_TESTS)),)
+$(TEST_BUILD)/test_heap: $(TEST_BUILD)/obj/conv.o $(TEST_BUILD)/obj/string.o
+endif
 
 .PHONY: test-heap
 test-heap: $(TEST_BUILD)/test_heap
