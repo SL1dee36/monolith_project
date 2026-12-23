@@ -22,8 +22,8 @@ static uint32_t fb_pack_rgb(uint32_t rgb) {
     uint8_t g = (uint8_t)((rgb >> 8) & 0xFF);
     uint8_t b = (uint8_t)(rgb & 0xFF);
     return fb_channel(r, g_r_size, g_r_shift)
-         |fb_channel(g, g_g_size, g_g_shift)
-         |fb_channel(b, g_b_size, g_b_shift);
+        | fb_channel(g, g_g_size, g_g_shift)
+        | fb_channel(b, g_b_size, g_b_shift);
 }
 
 void fb_init(void) {
