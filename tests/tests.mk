@@ -171,3 +171,8 @@ endif
 .PHONY: test-acpi
 test-acpi: $(TEST_BUILD)/test_acpi
 	./$<
+
+# kprintf: UART подменяется в test_kprintf.cpp, аппаратный serial.c не нужен.
+.PHONY: test-kprintf
+test-kprintf: $(TEST_BUILD)/test_kprintf
+	./$<
