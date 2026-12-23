@@ -25,7 +25,7 @@ ifeq ($(IN_DOCKER),0)
 
 # Только те цели, которым нужен тулчейн, гоняем через контейнер.
 IN_CONTAINER_GOALS := all iso
-.PHONY: $(IN_CONTAINER_GOALS) clean distclean run
+.PHONY: $(IN_CONTAINER_GOALS) clean distclean run debug
 
 $(IN_CONTAINER_GOALS):
 	@docker run --rm \
@@ -52,6 +52,16 @@ run:
 	    exit 1; \
 	fi
 	qemu-system-x86_64 -cdrom $(IMAGE_ISO) $(QEMUFLAGS)
+
+# Запуск QEMU с GDB stub.
+debug:
+	@if [ ! -f $(IMAGE_ISO) ]; then \
+	    echo ">>> $(IMAGE_ISO) не найден."; \
+	    exit 1; \
+	fi
+	@echo ">>> GDB server: localhost:1234"
+	qemu-system-x86_64 -cdrom $(IMAGE_ISO) $(QEMUFLAGS) \
+	    -S -gdb tcp:127.0.0.1:1234
 
 else
 # Контейнер
