@@ -1,0 +1,52 @@
+#ifndef MONOLITH_DRIVERS_FRAMEBUFFER_H
+#define MONOLITH_DRIVERS_FRAMEBUFFER_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+typedef uint32_t fb_color_t;
+
+/**
+ * @brief Инициализирует framebuffer.
+ */
+bool fb_init(void);
+
+/**
+ * @brief Возвращает ширину экрана в пикселях.
+ */
+uint64_t fb_get_width(void);
+
+/**
+ * @brief Возвращает высоту экрана в пикселях.
+ */
+uint64_t fb_get_height(void);
+
+/**
+ * @brief Формирует цвет с учётом формата framebuffer.
+ */
+fb_color_t fb_rgb(uint8_t red, uint8_t green, uint8_t blue);
+
+/**
+ * @brief Рисует один пиксель.
+ */
+void fb_put_pixel(uint64_t x, uint64_t y, fb_color_t color);
+
+/**
+ * @brief Рисует заполненный прямоугольник.
+ */
+void fb_fill_rect(uint64_t x, uint64_t y, uint64_t width, uint64_t height, fb_color_t color);
+
+/**
+ * @brief Заполняет весь экран заданным цветом.
+ */
+void fb_clear(fb_color_t color);
+
+/**
+ * @brief Сдвигает изображение вверх.
+ *
+ * @param pixels Количество пиксельных строк.
+ * @param background Цвет освобождённой области.
+ */
+void fb_scroll_up(uint64_t pixels, fb_color_t background);
+
+#endif /* MONOLITH_DRIVERS_FRAMEBUFFER_H */

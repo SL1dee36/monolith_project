@@ -14,4 +14,6 @@ extern volatile struct limine_framebuffer_request framebuffer_request;
 
 extern volatile struct limine_rsdp_request limine_rsdp_request;
 
+extern volatile struct limine_framebuffer_request limine_framebuffer_request;
+
 #endif // MONOLITH_KERNAL_LIMINE_REQS_H

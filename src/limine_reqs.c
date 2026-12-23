@@ -26,5 +26,11 @@ __attribute__((
     used, section(".requests"))) volatile struct limine_framebuffer_request framebuffer_request = {
     .id = LIMINE_FRAMEBUFFER_REQUEST, .revision = 0, .response = NULL};
 
+// Запрос framebuffer.
+__attribute__((
+    used,
+    section(".requests"))) volatile struct limine_framebuffer_request limine_framebuffer_request = {
+    .id = LIMINE_FRAMEBUFFER_REQUEST, .revision = 0, .response = NULL};
+
 // Маркер конца
 __attribute__((used, section(".requests_end_marker"))) volatile LIMINE_REQUESTS_END_MARKER
