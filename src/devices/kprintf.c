@@ -167,7 +167,7 @@ void kprintf(const char *format, ...) {
             continue;
         }
 
-        const char *begin = ormat++;
+        const char *begin = format++;
 
         format_length_t length = LENGTH_DEFAULT;
 
