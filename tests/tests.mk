@@ -120,3 +120,13 @@ $(TEST_BUILD)/obj/keyboard.o $(TEST_BUILD)/obj/test_keyboard.o: $(KEYBOARD_MOCKS
 .PHONY: test-keyboard
 test-keyboard: $(TEST_BUILD)/test_keyboard
 	./$<
+
+# Подмена портов ввода-вывода только для host-тестов UART.
+SERIAL_MOCKS := tests/mocks/include/arch/io.h
+$(TEST_BUILD)/obj/serial.o: TEST_CFLAGS := -Itests/mocks/include $(TEST_CFLAGS)
+$(TEST_BUILD)/obj/test_serial.o: TEST_CXXFLAGS := -Itests/mocks/include $(TEST_CXXFLAGS)
+$(TEST_BUILD)/obj/serial.o $(TEST_BUILD)/obj/test_serial.o: $(SERIAL_MOCKS)
+
+.PHONY: test-serial
+test-serial: $(TEST_BUILD)/test_serial
+	./$<
