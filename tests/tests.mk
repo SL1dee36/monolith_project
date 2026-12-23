@@ -15,11 +15,12 @@ GTEST_LIBS ?= $(shell pkg-config --libs gtest_main 2>/dev/null || echo '-lgtest_
 
 # Обычные C-тесты и тесты GoogleTest.
 C_TESTS := idt
-CPP_TESTS := conv string memmap
+CPP_TESTS := conv string memmap pmm
 string_SRC := src/lib/string.c
 idt_SRC := $(shell find src -name idt.c)
 conv_SRC := src/lib/conv.c
 memmap_SRC := src/mm/memmap.c
+pmm_SRC := src/mm/pmm.c
 
 # Заголовок Limine нужен только host-тестам memmap.
 TEST_LIMINE_DIR ?= external/limine
@@ -75,4 +76,11 @@ $(TEST_BUILD)/test_memmap: $(TEST_BUILD)/obj/conv.o
 
 .PHONY: test-memmap
 test-memmap: $(TEST_BUILD)/test_memmap
+	./$<
+
+# PMM использует настоящие библиотеки, memmap подменяется в test_pmm.cpp.
+$(TEST_BUILD)/test_pmm: $(TEST_BUILD)/obj/conv.o $(TEST_BUILD)/obj/string.o
+
+.PHONY: test-pmm
+test-pmm: $(TEST_BUILD)/test_pmm
 	./$<
