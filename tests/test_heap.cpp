@@ -17,15 +17,20 @@ extern "C" {
 // Модель физической памяти и заглушки PMM/HHDM.
 #define MOCK_FRAME_COUNT 64U
 
+// Дополнительная страница резервирует физический адрес 0 как признак ошибки.
 alignas(4096) static uint8_t mock_ram[(MOCK_FRAME_COUNT + 1U) * PMM_PAGE_SIZE];
+// Карта занятости и счётчик свободных фреймов моделируют состояние PMM.
 static bool mock_frame_used[MOCK_FRAME_COUNT];
 static uint64_t mock_free_frames = MOCK_FRAME_COUNT;
 static pmm_status_t mock_pmm_status = PMM_OK;
+// HHDM преобразует физическое смещение в указатель на тестовый массив.
 static uint64_t mock_hhdm_offset = 0U;
+// Флаг позволяет намеренно выдавать несмежные физические фреймы.
 static bool mock_force_non_contiguous = false;
 static std::string serial_output;
 
 static void mock_reset_pmm(void) {
+    // Заполняем память ненулевым шаблоном для проверки обнуления kzalloc.
     memset(mock_ram, 0xCC, sizeof(mock_ram));
     memset(mock_frame_used, 0, sizeof(mock_frame_used));
     mock_free_frames = MOCK_FRAME_COUNT;
@@ -46,6 +51,7 @@ extern "C" uint64_t pmm_get_free_frames(void) {
     return mock_free_frames;
 }
 
+// Подмена PMM возвращает физические адреса, а не указатели процесса.
 extern "C" uint64_t pmm_alloc_frame(void) {
     if (mock_pmm_status != PMM_OK || mock_free_frames == 0U) {
         return 0U;
@@ -63,6 +69,7 @@ extern "C" uint64_t pmm_alloc_frame(void) {
         return 0U;
     }
 
+    // В обычном режиме выбираем первый свободный фрейм.
     for (uint64_t i = 0U; i < MOCK_FRAME_COUNT; i++) {
         if (!mock_frame_used[i]) {
             mock_frame_used[i] = true;
@@ -74,9 +81,11 @@ extern "C" uint64_t pmm_alloc_frame(void) {
 }
 
 extern "C" bool pmm_free_frame(uint64_t phys_addr) {
+    // Проверяем выравнивание и исключаем зарезервированный нулевой фрейм.
     if (phys_addr == 0U || (phys_addr % PMM_PAGE_SIZE) != 0U) {
         return false;
     }
+    // Индекс смещён на единицу; повторное освобождение отклоняется.
     uint64_t idx = (phys_addr / PMM_PAGE_SIZE) - 1U;
     if (idx >= MOCK_FRAME_COUNT || !mock_frame_used[idx]) {
         return false;
@@ -86,6 +95,7 @@ extern "C" bool pmm_free_frame(uint64_t phys_addr) {
     return true;
 }
 
+// Сохраняем диагностические сообщения без аппаратного доступа к UART.
 extern "C" void serial_print(const char *str) {
     serial_output += str;
 }
@@ -94,6 +104,7 @@ namespace {
 class HeapDeathTest : public ::testing::Test {
   protected:
     void SetUp() override {
+        // Отдельный процесс изолирует статическое состояние аллокатора.
         ::testing::FLAGS_gtest_death_test_style = "threadsafe";
         mock_reset_pmm();
         serial_output.clear();
@@ -104,6 +115,7 @@ class HeapDeathTest : public ::testing::Test {
 // не требует сброса через дополнительный API ядра.
 template <typename F> void RunIsolated(F body) {
     body();
+    // Передаём сообщения об ошибках дочернего процесса через stderr.
     if (::testing::Test::HasFailure()) {
         const auto *result = ::testing::UnitTest::GetInstance()->current_test_info()->result();
         for (int i = 0; i < result->total_part_count(); ++i) {
@@ -117,6 +129,7 @@ template <typename F> void RunIsolated(F body) {
     std::exit(EXIT_SUCCESS);
 }
 
+// До инициализации выделение и получение статистики недоступны.
 TEST_F(HeapDeathTest, PreInitGuards) {
     ASSERT_EXIT((RunIsolated([&] {
             ASSERT_TRUE(heap_get_status() == HEAP_NOT_INITIALIZED);
@@ -129,6 +142,7 @@ TEST_F(HeapDeathTest, PreInitGuards) {
     })), ::testing::ExitedWithCode(EXIT_SUCCESS), "");
 }
 
+// Проверяем начальную страницу, выравнивание, статистику и слияние блоков.
 TEST_F(HeapDeathTest, InitAndBasicAllocFree) {
     ASSERT_EXIT((RunIsolated([&] {
             ASSERT_TRUE(heap_init() == HEAP_OK);
@@ -136,11 +150,13 @@ TEST_F(HeapDeathTest, InitAndBasicAllocFree) {
             ASSERT_TRUE(heap_get_status() == HEAP_OK);
             ASSERT_TRUE(mock_free_frames == MOCK_FRAME_COUNT - 1U);
 
+            // Нулевые размеры и размеры с риском переполнения должны отклоняться.
             ASSERT_TRUE(kmalloc(0) == nullptr);
             ASSERT_TRUE(kzalloc(0) == nullptr);
             ASSERT_TRUE(kmalloc(SIZE_MAX) == nullptr);
             ASSERT_TRUE(kmalloc(SIZE_MAX - 8U) == nullptr);
 
+            // Разные размеры проверяют выравнивание даже для однобайтового запроса.
             void *a = kmalloc(1);
             void *b = kmalloc(24);
             void *c = kmalloc(100);
@@ -149,10 +165,12 @@ TEST_F(HeapDeathTest, InitAndBasicAllocFree) {
             ASSERT_TRUE(((uintptr_t)b % HEAP_ALIGNMENT) == 0U);
             ASSERT_TRUE(((uintptr_t)c % HEAP_ALIGNMENT) == 0U);
 
+            // Различные шаблоны позволяют обнаружить перекрытие выделенных областей.
             memset(a, 0x11, 1);
             memset(b, 0x22, 24);
             memset(c, 0x33, 100);
 
+            // Статистика учитывает запрошенные байты, а не выровненные размеры.
             heap_stats_t stats;
             ASSERT_TRUE(heap_get_stats(&stats));
             ASSERT_TRUE(stats.active_allocations == 3U);
@@ -181,14 +199,17 @@ TEST_F(HeapDeathTest, InitAndBasicAllocFree) {
     })), ::testing::ExitedWithCode(EXIT_SUCCESS), "");
 }
 
+// Проверяем обнуление ранее использованной и заполненной памяти.
 TEST_F(HeapDeathTest, KzallocZeroesDirtyMemory) {
     ASSERT_EXIT((RunIsolated([&] {
             ASSERT_EQ(HEAP_OK, heap_init());
+            // Создаём загрязнённый блок, затем возвращаем его аллокатору.
             uint8_t *dirty = (uint8_t *)kmalloc(256);
             ASSERT_TRUE(dirty != nullptr);
             memset(dirty, 0xA5, 256);
             kfree(dirty);
 
+            // Повторное выделение должно вернуть полностью обнулённую область.
             uint8_t *clean = (uint8_t *)kzalloc(256);
             ASSERT_TRUE(clean != nullptr);
             ASSERT_TRUE(((uintptr_t)clean % HEAP_ALIGNMENT) == 0U);
@@ -199,6 +220,7 @@ TEST_F(HeapDeathTest, KzallocZeroesDirtyMemory) {
     })), ::testing::ExitedWithCode(EXIT_SUCCESS), "");
 }
 
+// Некорректные указатели и двойное освобождение не должны менять учёт памяти.
 TEST_F(HeapDeathTest, InvalidAndDoubleFree) {
     ASSERT_EXIT((RunIsolated([&] {
             ASSERT_EQ(HEAP_OK, heap_init());
@@ -213,6 +235,7 @@ TEST_F(HeapDeathTest, InvalidAndDoubleFree) {
             kfree(&stack_var);
             kfree((void *)(uintptr_t)0x12340U);
 
+            // После всех ошибочных освобождений исходный блок остаётся активным.
             heap_stats_t stats;
             ASSERT_TRUE(heap_get_stats(&stats));
             ASSERT_TRUE(stats.active_allocations == 1U);
@@ -227,6 +250,7 @@ TEST_F(HeapDeathTest, InvalidAndDoubleFree) {
     })), ::testing::ExitedWithCode(EXIT_SUCCESS), "");
 }
 
+// Проверяем расширение кучи малыми блоками и возврат лишних страниц.
 TEST_F(HeapDeathTest, MultiPageSmallGrowthAndReclaim) {
     ASSERT_EXIT((RunIsolated([&] {
             ASSERT_EQ(HEAP_OK, heap_init());
@@ -243,6 +267,7 @@ TEST_F(HeapDeathTest, MultiPageSmallGrowthAndReclaim) {
             ASSERT_TRUE(stats.active_allocations == 10U);
             ASSERT_TRUE(stats.total_pages >= 3U);
 
+            // Проверяем сохранность каждого шаблона перед освобождением блока.
             for (size_t i = 0; i < 10; i++) {
                 uint8_t *buf = (uint8_t *)ptrs[i];
                 for (size_t j = 0; j < 1000; j++) {
@@ -260,11 +285,14 @@ TEST_F(HeapDeathTest, MultiPageSmallGrowthAndReclaim) {
     })), ::testing::ExitedWithCode(EXIT_SUCCESS), "");
 }
 
+// Крупные блоки требуют смежных фреймов; отказ должен быть обратимым.
 TEST_F(HeapDeathTest, LargeAllocationsAndRollback) {
     ASSERT_EXIT((RunIsolated([&] {
             ASSERT_EQ(HEAP_OK, heap_init());
+            // Сохраняем число свободных фреймов без учёта уже занятой начальной страницы.
             uint64_t free_before = mock_free_frames;
 
+            // Запрос 10000 байт проверяет выделение нескольких страниц и обнуление.
             uint8_t *big = (uint8_t *)kzalloc(10000);
             ASSERT_TRUE(big != nullptr);
             ASSERT_TRUE(((uintptr_t)big % HEAP_ALIGNMENT) == 0U);
@@ -279,6 +307,7 @@ TEST_F(HeapDeathTest, LargeAllocationsAndRollback) {
             ASSERT_TRUE(stats.allocated_bytes == 10000U);
             ASSERT_TRUE(stats.total_pages == 1U + 3U); /* 10000 + 48 = 10048 -> 3 страницы */
 
+            // Освобождение крупного блока должно вернуть все его страницы.
             kfree(big);
             kfree(big); /* Double-free крупного блока */
             ASSERT_TRUE(mock_free_frames == free_before);
@@ -295,6 +324,7 @@ TEST_F(HeapDeathTest, LargeAllocationsAndRollback) {
     })), ::testing::ExitedWithCode(EXIT_SUCCESS), "");
 }
 
+// Ошибка неготового PMM сохраняется при повторном вызове heap_init.
 TEST_F(HeapDeathTest, PmmNotReady) {
     ASSERT_EXIT((RunIsolated([&] {
             mock_pmm_status = PMM_NOT_INITIALIZED;
@@ -306,6 +336,7 @@ TEST_F(HeapDeathTest, PmmNotReady) {
     })), ::testing::ExitedWithCode(EXIT_SUCCESS), "");
 }
 
+// Без HHDM невозможно преобразовать физический адрес в указатель кучи.
 TEST_F(HeapDeathTest, MissingHhdm) {
     ASSERT_EXIT((RunIsolated([&] {
             mock_hhdm_offset = 0;
@@ -314,6 +345,7 @@ TEST_F(HeapDeathTest, MissingHhdm) {
     })), ::testing::ExitedWithCode(EXIT_SUCCESS), "");
 }
 
+// Имитируем исчерпание PMM ещё до выделения начальной страницы.
 TEST_F(HeapDeathTest, NoInitialFrame) {
     ASSERT_EXIT((RunIsolated([&] {
             mock_free_frames = 0;
@@ -322,14 +354,17 @@ TEST_F(HeapDeathTest, NoInitialFrame) {
     })), ::testing::ExitedWithCode(EXIT_SUCCESS), "");
 }
 
+// Проверяем откат при переполнении суммы физического адреса и HHDM.
 TEST_F(HeapDeathTest, HhdmOverflowRollsBack) {
     ASSERT_EXIT((RunIsolated([&] {
+            // Первый ненулевой физический адрес при таком смещении вызывает переполнение.
             mock_hhdm_offset = UINT64_MAX - PMM_PAGE_SIZE + 1;
             EXPECT_EQ(HEAP_ERR_OUT_OF_MEMORY, heap_init());
             EXPECT_EQ(MOCK_FRAME_COUNT, mock_free_frames);
     })), ::testing::ExitedWithCode(EXIT_SUCCESS), "");
 }
 
+// Нулевой указатель для статистики должен отклоняться даже после инициализации.
 TEST_F(HeapDeathTest, NullStats) {
     ASSERT_EXIT((RunIsolated([&] {
             ASSERT_EQ(HEAP_OK, heap_init());
@@ -337,10 +372,12 @@ TEST_F(HeapDeathTest, NullStats) {
     })), ::testing::ExitedWithCode(EXIT_SUCCESS), "");
 }
 
+// Проверяем границы выравнивания и переход от малых к крупным блокам.
 TEST_F(HeapDeathTest, AllocationBoundaries) {
     ASSERT_EXIT((RunIsolated([&] {
             ASSERT_EQ(HEAP_OK, heap_init());
             for (size_t size : {1U, 15U, 16U, 17U, 3999U, 4000U, 4001U, 4096U, 4097U}) {
+                // При ошибке выводится конкретный размер проверяемого запроса.
                 SCOPED_TRACE(size);
                 auto *ptr = static_cast<uint8_t *>(kzalloc(size));
                 ASSERT_NE(nullptr, ptr);
@@ -348,20 +385,25 @@ TEST_F(HeapDeathTest, AllocationBoundaries) {
                 for (size_t i = 0; i < size; ++i) {
                     ASSERT_EQ(0U, ptr[i]);
                 }
+                // Запись последнего байта проверяет доступность всей запрошенной области.
                 ptr[size - 1] = 0xAB;
                 heap_stats_t stats{};
                 ASSERT_TRUE(heap_get_stats(&stats));
                 EXPECT_EQ(size, stats.allocated_bytes);
+                // Ожидаемое число страниц учитывает начальную страницу и служебные данные.
                 EXPECT_EQ(size <= 4000 ? 1U : (size <= 4048 ? 2U : 3U), stats.total_pages);
+                // Каждая итерация должна вернуть дополнительные страницы в PMM.
                 kfree(ptr);
                 EXPECT_EQ(MOCK_FRAME_COUNT - 1U, mock_free_frames);
             }
     })), ::testing::ExitedWithCode(EXIT_SUCCESS), "");
 }
 
+// Проверяем отказ при полном исчерпании и восстановление после освобождения.
 TEST_F(HeapDeathTest, ExhaustionAndRecovery) {
     ASSERT_EXIT((RunIsolated([&] {
             ASSERT_EQ(HEAP_OK, heap_init());
+            // Блоки по 4000 байт занимают доступные страницы модели.
             std::array<void *, MOCK_FRAME_COUNT> blocks{};
             for (auto &ptr : blocks) {
                 ptr = kmalloc(4000);
@@ -369,6 +411,7 @@ TEST_F(HeapDeathTest, ExhaustionAndRecovery) {
             }
             EXPECT_EQ(0U, mock_free_frames);
             EXPECT_EQ(nullptr, kmalloc(1));
+            // Освобождаем один блок и проверяем возможность повторного выделения.
             kfree(blocks[0]);
             blocks[0] = kmalloc(4000);
             ASSERT_NE(nullptr, blocks[0]);
@@ -379,6 +422,7 @@ TEST_F(HeapDeathTest, ExhaustionAndRecovery) {
     })), ::testing::ExitedWithCode(EXIT_SUCCESS), "");
 }
 
+// До инициализации диагностический вывод должен сообщать о недоступности кучи.
 TEST_F(HeapDeathTest, SummaryBeforeInit) {
     ASSERT_EXIT((RunIsolated([&] {
             heap_print_summary();
@@ -386,6 +430,7 @@ TEST_F(HeapDeathTest, SummaryBeforeInit) {
     })), ::testing::ExitedWithCode(EXIT_SUCCESS), "");
 }
 
+// После инициализации проверяем точный формат начальной статистики.
 TEST_F(HeapDeathTest, SummaryAfterInit) {
     ASSERT_EXIT((RunIsolated([&] {
             ASSERT_EQ(HEAP_OK, heap_init());
@@ -394,6 +439,7 @@ TEST_F(HeapDeathTest, SummaryAfterInit) {
     })), ::testing::ExitedWithCode(EXIT_SUCCESS), "");
 }
 
+// Удаляем крупные блоки в порядке, отличном от порядка выделения.
 TEST_F(HeapDeathTest, LargeListUnlink) {
     ASSERT_EXIT((RunIsolated([&] {
             ASSERT_EQ(HEAP_OK, heap_init());
@@ -403,9 +449,11 @@ TEST_F(HeapDeathTest, LargeListUnlink) {
             ASSERT_NE(nullptr, a);
             ASSERT_NE(nullptr, b);
             ASSERT_NE(nullptr, c);
+            // Освобождение среднего блока проверяет сохранность связей списка.
             kfree(b);
             kfree(c);
             kfree(a);
+            // После удаления всех крупных блоков должна остаться только начальная страница.
             heap_stats_t stats{};
             ASSERT_TRUE(heap_get_stats(&stats));
             EXPECT_EQ(0U, stats.active_allocations);
