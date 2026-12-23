@@ -9,6 +9,7 @@
 #include "mm/memmap.h"
 #include "mm/pmm.h"
 #include "mm/heap.h"
+#include "drivers/fb.h"
 
 /**
  * @brief
@@ -74,11 +75,6 @@ void kmain(void) {
     pmm_print_summary();
     (void)heap_init();
     heap_print_summary();
-    serial_print("[OK] Monolith kernel: ready\n");
-
-    // Тест невалидной инструкцией, я честно говоря лучшебы поиграл в майнкрафт нежеле вот это всё
-
-     hcf();
     fb_init();
     if (fb_ready()) {
         fb_clear(0x000000);
@@ -87,8 +83,11 @@ void kmain(void) {
         fb_fill_rect(600, 100, 150, 100, 0x0000FF);
         fb_put_pixel(10, 10, 0xFFFFFF);
     }
+    serial_print("[OK] Monolith kernel: ready\n");
 
-    for (;;) {
-        __asm__ volatile("hlt");
-    }
+    // Тест невалидной инструкцией, я честно говоря
+    // лучше бы поиграл в майнкрафт, нежели вот это всё
+    // __asm__ volatile ("ud2");
+
+    hcf();
 }
