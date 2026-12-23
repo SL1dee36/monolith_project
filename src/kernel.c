@@ -18,6 +18,8 @@
 #include "idt/pic.h"
 #include "devices/kprintf.h"
 
+#include "drivers/rtc.h"
+
 /**
  * @brief
  *  Вызывает полную и необратимую остановку процессора (Halt and Catch Fire).
@@ -115,8 +117,19 @@ void kmain(void) {
     serial_print("[OK] Monolith kernel: ready\n");
     interrupts_enable();
 
-    // Тест невалидной инструкцией, я честно говоря
-    // лучше бы поиграл в майнкрафт, нежели вот это всё
+    rtc_datetime_t datetime;
+
+    if (rtc_read_datetime(&datetime)) {
+        kprintf("[RTC] Date: %04u-%02u-%02u\n", (unsigned int)datetime.year,
+                (unsigned int)datetime.month, (unsigned int)datetime.day);
+
+        kprintf("[RTC] Time: %02u:%02u:%02u\n", (unsigned int)datetime.hour,
+                (unsigned int)datetime.minute, (unsigned int)datetime.second);
+    } else {
+        kprint("[ERROR] RTC read failed\n");
+    }
+
+    // Тест невалидной инструкцией, я честно говоря лучшебы поиграл в майнкрафт нежеле вот это всё
     // __asm__ volatile ("ud2");
 
     idle();
