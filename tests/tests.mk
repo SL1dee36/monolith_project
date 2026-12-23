@@ -76,7 +76,10 @@ $(addprefix $(TEST_BUILD)/test_,$(CPP_TESTS)): $(TEST_BUILD)/test_%: $(TEST_BUIL
 
 # Для host-тестов достаточно заголовка; сборка загрузчика не нужна.
 $(TEST_LIMINE_HEADER):
-	git clone --depth=1 --branch=v8.x-binary https://github.com/limine-bootloader/limine.git $(TEST_LIMINE_DIR)
+	@if [ ! -f "$@" ]; then \
+	    git clone --depth=1 --branch=v8.x-binary https://github.com/limine-bootloader/limine.git $(TEST_LIMINE_DIR); \
+	fi
+	@test -f "$@"
 
 $(TEST_BUILD)/obj/memmap.o: TEST_CFLAGS += -I$(TEST_LIMINE_DIR)
 $(TEST_BUILD)/obj/test_memmap.o: TEST_CXXFLAGS += -I$(TEST_LIMINE_DIR)
@@ -106,4 +109,14 @@ endif
 
 .PHONY: test-heap
 test-heap: $(TEST_BUILD)/test_heap
+	./$<
+
+# Подмена аппаратных операций только для тестов клавиатуры.
+KEYBOARD_MOCKS := tests/mocks/include/arch/io.h tests/mocks/include/idt/idt.h
+$(TEST_BUILD)/obj/keyboard.o: TEST_CFLAGS := -Itests/mocks/include $(TEST_CFLAGS)
+$(TEST_BUILD)/obj/test_keyboard.o: TEST_CXXFLAGS := -Itests/mocks/include $(TEST_CXXFLAGS)
+$(TEST_BUILD)/obj/keyboard.o $(TEST_BUILD)/obj/test_keyboard.o: $(KEYBOARD_MOCKS)
+
+.PHONY: test-keyboard
+test-keyboard: $(TEST_BUILD)/test_keyboard
 	./$<
