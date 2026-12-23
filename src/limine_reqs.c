@@ -16,5 +16,10 @@ __attribute__((used,
                section(".requests"))) volatile struct limine_hhdm_request limine_hhdm_request = {
     .id = LIMINE_HHDM_REQUEST, .revision = 0, .response = NULL};
 
+// Запрос RSDP для поиска таблиц ACPI
+__attribute__((used,
+               section(".requests"))) volatile struct limine_rsdp_request limine_rsdp_request = {
+    .id = LIMINE_RSDP_REQUEST, .revision = 0, .response = NULL};
+
 // Маркер конца
 __attribute__((used, section(".requests_end_marker"))) volatile LIMINE_REQUESTS_END_MARKER

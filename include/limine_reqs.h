@@ -11,4 +11,6 @@ extern volatile uint64_t limine_base_revision[3];
 extern volatile struct limine_memmap_request limine_memmap_request;
 extern volatile struct limine_hhdm_request limine_hhdm_request;
 
+extern volatile struct limine_rsdp_request limine_rsdp_request;
+
 #endif // LIMINE_REQS_H

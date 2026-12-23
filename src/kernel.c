@@ -4,6 +4,7 @@
 #include <limine.h>
 
 #include "limine_reqs.h"
+#include "arch/acpi.h"
 #include "gdt/gdt.h"
 #include "idt/idt.h"
 #include "drivers/keyboard.h"
@@ -86,6 +87,8 @@ void kmain(void) {
     pmm_print_summary();
     (void)vmm_init();
     vmm_print_summary();
+    (void)acpi_init();
+    acpi_print_summary();
     (void)heap_init();
     heap_print_summary();
     keyboard_init();
