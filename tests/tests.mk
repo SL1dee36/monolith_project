@@ -158,3 +158,16 @@ test-pic: $(TEST_BUILD)/test_pic
 .PHONY: test-idt
 test-idt: $(TEST_BUILD)/test_idt
 	./$<
+
+# Host-тесты ACPI: Limine, сброс состояния и отключение аппаратного VMM.
+$(TEST_BUILD)/obj/acpi.o: TEST_CFLAGS += -DMONOLITH_HOST_TEST -I$(TEST_LIMINE_DIR)
+$(TEST_BUILD)/obj/test_acpi.o: TEST_CXXFLAGS += -DMONOLITH_HOST_TEST -I$(TEST_LIMINE_DIR)
+$(TEST_BUILD)/obj/acpi.o $(TEST_BUILD)/obj/test_acpi.o: | $(TEST_LIMINE_HEADER)
+
+ifneq ($(filter acpi,$(CPP_TESTS)),)
+$(TEST_BUILD)/test_acpi: $(TEST_BUILD)/obj/conv.o $(TEST_BUILD)/obj/string.o
+endif
+
+.PHONY: test-acpi
+test-acpi: $(TEST_BUILD)/test_acpi
+	./$<
